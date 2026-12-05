@@ -1,0 +1,86 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Book Catalogue — Admin{% endblock %}
+{% block page_heading %}Book Catalogue Management{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">Book Catalogue ({{ total }})</h2>
+        <p class="text-muted mb-0">Create, edit, search, or remove eligible catalogue titles.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('admin.categories') }}" class="btn btn-outline-secondary">Categories</a>
+        <a href="{{ url_for('admin.authors') }}" class="btn btn-outline-secondary">Authors</a>
+        <a href="{{ url_for('admin.add_book') }}" class="btn btn-teal"><i class="bi bi-plus-lg me-1"></i>Add Book</a>
+    </div>
+</div>
+
+<div class="card card-lms p-3 mb-4">
+    <form method="GET" class="row g-2 align-items-end">
+        <div class="col-md-6">
+            <label class="form-label small fw-medium">Search Title, Author, or ISBN</label>
+            <input type="text" name="q" value="{{ search }}" class="form-control" placeholder="Search catalogue...">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-medium">Category</label>
+            <select name="category_id" class="form-select">
+                <option value="">All Categories</option>
+                {% for c in categories %}
+                <option value="{{ c.category_id }}" {% if selected_category == c.category_id %}selected{% endif %}>{{ c.category_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2 d-grid">
+            <button type="submit" class="btn btn-navy"><i class="bi bi-search me-1"></i>Filter</button>
+        </div>
+    </form>
+</div>
+
+<div class="card card-lms p-3">
+    {% if books %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>ISBN</th>
+                    <th>Title</th>
+                    <th>Authors</th>
+                    <th>Category</th>
+                    <th>Copies (Avail/Total)</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in books %}
+                <tr>
+                    <td><code>{{ b.isbn }}</code></td>
+                    <td class="fw-semibold">{{ b.title }}</td>
+                    <td>{{ b.authors }}</td>
+                    <td><span class="badge bg-light text-dark border">{{ b.category_name }}</span></td>
+                    <td>
+                        <a href="{{ url_for('admin.inventory', book_id=b.book_id) }}" class="text-decoration-none">
+                            <span class="badge {% if b.available_copies > 0 %}badge-soft-success{% else %}badge-soft-danger{% endif %}">
+                                {{ b.available_copies }} / {{ b.total_copies }}
+                            </span>
+                        </a>
+                    </td>
+                    <td class="text-end">
+                        <div class="d-inline-flex gap-1">
+                            <a href="{{ url_for('admin.inventory', book_id=b.book_id) }}" class="btn btn-sm btn-outline-secondary">Copies</a>
+                            <a href="{{ url_for('admin.edit_book', book_id=b.book_id) }}" class="btn btn-sm btn-outline-primary">Edit</a>
+                            <form method="POST" action="{{ url_for('admin.delete_book', book_id=b.book_id) }}"
+                                  data-confirm="Delete '{{ b.title }}'? Books with borrowing history cannot be deleted.">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="text-center text-muted py-4">No books match your search criteria.</div>
+    {% endif %}
+</div>
+{% endblock %}

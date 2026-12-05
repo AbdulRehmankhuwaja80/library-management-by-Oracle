@@ -1,0 +1,75 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Categories — Admin{% endblock %}
+{% block page_heading %}Category Management{% endblock %}
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card card-lms p-4">
+            <h5 class="fw-bold mb-3" id="catFormTitle">Add Category</h5>
+            <form method="POST" id="catForm">
+                {{ form.hidden_tag() }}
+                <input type="hidden" name="edit_category_id" id="edit_category_id" value="">
+                <div class="mb-3">
+                    {{ form.category_name.label(class="form-label fw-medium") }}
+                    {{ form.category_name(class="form-control", id="cat_name_input") }}
+                </div>
+                <div class="mb-3">
+                    {{ form.description.label(class="form-label fw-medium") }}
+                    {{ form.description(class="form-control", rows=3, id="cat_desc_input") }}
+                </div>
+                <div class="d-flex gap-2">
+                    {{ form.submit(class="btn btn-teal flex-grow-1") }}
+                    <button type="button" class="btn btn-outline-secondary d-none" id="catCancelEdit" onclick="resetCatForm()">Reset</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="card card-lms p-3">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead><tr><th>Category</th><th>Description</th><th>Books</th><th class="text-end">Actions</th></tr></thead>
+                    <tbody>
+                        {% for c in categories %}
+                        <tr>
+                            <td class="fw-semibold">{{ c.category_name }}</td>
+                            <td class="small text-muted">{{ c.description or '-' }}</td>
+                            <td><span class="badge bg-light text-dark border">{{ c.book_count }}</span></td>
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-1">
+                                    <button type="button" class="btn btn-sm btn-outline-primary"
+                                            onclick='editCat({{ c.category_id }}, {{ c.category_name|tojson }}, {{ (c.description or "")|tojson }})'>Edit</button>
+                                    <form method="POST" action="{{ url_for('admin.delete_category', category_id=c.category_id) }}"
+                                          data-confirm="Delete category '{{ c.category_name }}'?">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+function editCat(id, name, desc) {
+    document.getElementById('edit_category_id').value = id;
+    document.getElementById('cat_name_input').value = name;
+    document.getElementById('cat_desc_input').value = desc;
+    document.getElementById('catFormTitle').textContent = 'Edit Category #' + id;
+    document.getElementById('catCancelEdit').classList.remove('d-none');
+}
+function resetCatForm() {
+    document.getElementById('edit_category_id').value = '';
+    document.getElementById('cat_name_input').value = '';
+    document.getElementById('cat_desc_input').value = '';
+    document.getElementById('catFormTitle').textContent = 'Add Category';
+    document.getElementById('catCancelEdit').classList.add('d-none');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,81 @@
+{% extends "user/base_user.html" %}
+{% block title %}Browse Books — Library Management System{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">Book Catalogue</h2>
+        <p class="text-muted mb-0">Showing {{ books|length }} of {{ total }} books in the library collection.</p>
+    </div>
+    <a href="{{ url_for('user.search_books') }}" class="btn btn-teal"><i class="bi bi-sliders me-1"></i>Advanced Search & Filters</a>
+</div>
+
+<div class="mb-4 d-flex flex-wrap gap-2">
+    <a href="{{ url_for('user.browse_books') }}" class="btn btn-sm {% if not selected_category %}btn-navy{% else %}btn-outline-secondary{% endif %}">
+        All Categories
+    </a>
+    {% for cat in categories %}
+        <a href="{{ url_for('user.browse_books', category_id=cat.category_id) }}"
+           class="btn btn-sm {% if selected_category == cat.category_id %}btn-navy{% else %}btn-outline-secondary{% endif %}">
+            {{ cat.category_name }} <span class="badge bg-light text-dark ms-1">{{ cat.book_count }}</span>
+        </a>
+    {% endfor %}
+</div>
+
+{% if books %}
+<div class="row g-3">
+    {% for book in books %}
+    <div class="col-md-6 col-lg-4 col-xl-3">
+        <div class="card book-card p-3 d-flex flex-column justify-content-between">
+            <div>
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <span class="badge bg-primary bg-opacity-10 text-primary">{{ book.category_name }}</span>
+                    {% if book.available_copies > 0 %}
+                        <span class="badge badge-soft-success">{{ book.available_copies }} Available</span>
+                    {% else %}
+                        <span class="badge badge-soft-danger">Unavailable</span>
+                    {% endif %}
+                </div>
+                <h6 class="fw-bold mb-1">{{ book.title }}</h6>
+                <p class="text-muted small mb-2"><i class="bi bi-person me-1"></i>{{ book.authors }}</p>
+                <div class="small text-muted mb-3">
+                    <div>ISBN: <span class="text-dark">{{ book.isbn }}</span></div>
+                    <div>Year: <span class="text-dark">{{ book.publication_year or 'N/A' }}</span> · Copies: <span class="text-dark">{{ book.available_copies }}/{{ book.total_copies }}</span></div>
+                </div>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('user.book_detail', book_id=book.book_id) }}" class="btn btn-sm btn-outline-primary flex-grow-1">
+                    <i class="bi bi-info-circle me-1"></i>Details
+                </a>
+                <form method="POST" action="{{ url_for('user.reservations') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="quick_book_id" value="{{ book.book_id }}">
+                    <input type="hidden" name="next" value="{{ request.full_path }}">
+                    <button type="submit" class="btn btn-sm btn-teal">
+                        <i class="bi bi-bookmark-plus me-1"></i>Reserve
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{% if total_pages > 1 %}
+<nav class="mt-4">
+    <ul class="pagination justify-content-center">
+        {% for p in range(1, total_pages + 1) %}
+        <li class="page-item {% if p == page %}active{% endif %}">
+            <a class="page-link" href="{{ url_for('user.browse_books', category_id=selected_category, page=p) }}">{{ p }}</a>
+        </li>
+        {% endfor %}
+    </ul>
+</nav>
+{% endif %}
+{% else %}
+<div class="card card-lms p-5 text-center text-muted">
+    <i class="bi bi-bookshelf display-4 d-block mb-3"></i>
+    <h5>No books found in this category</h5>
+    <p class="mb-0">Try selecting another category or clearing your filter.</p>
+</div>
+{% endif %}
+{% endblock %}

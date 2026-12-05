@@ -1,0 +1,116 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Circulation Desk — Admin{% endblock %}
+{% block page_heading %}Circulation Desk (Issue & Return){% endblock %}
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card card-lms p-4">
+            <h5 class="fw-bold mb-1"><i class="bi bi-journal-plus me-2 text-teal"></i>Issue Book Copy</h5>
+            <p class="small text-muted mb-3">Executes Oracle PL/SQL procedure <code>PROC_ISSUE_BOOK</code>.</p>
+            {% if available_count == 0 %}
+                <div class="alert alert-warning small">No physical copies are currently available for issuance.</div>
+            {% endif %}
+            <form method="POST" novalidate>
+                {{ form.hidden_tag() }}
+                <div class="mb-3">
+                    {{ form.user_id.label(class="form-label fw-medium") }}
+                    {{ form.user_id(class="form-select") }}
+                </div>
+                <div class="mb-3">
+                    {{ form.copy_id.label(class="form-label fw-medium") }}
+                    {{ form.copy_id(class="form-select") }}
+                </div>
+                <div class="mb-3">
+                    {{ form.due_date.label(class="form-label fw-medium") }}
+                    {{ form.due_date(class="form-control", type="date") }}
+                </div>
+                <div class="mb-3">
+                    {{ form.reservation_id.label(class="form-label fw-medium") }}
+                    {{ form.reservation_id(class="form-control", placeholder="Leave blank if walk-in issue") }}
+                </div>
+                <div class="mb-3">
+                    {{ form.notes.label(class="form-label fw-medium") }}
+                    {{ form.notes(class="form-control") }}
+                </div>
+                {{ form.submit(class="btn btn-teal w-100", disabled=(available_count == 0)) }}
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card card-lms p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <div>
+                    <h5 class="fw-bold mb-0"><i class="bi bi-arrow-return-left me-2 text-primary"></i>Active Borrowings & Returns</h5>
+                    <div class="small text-muted">Returns invoke <code>PROC_RETURN_BOOK</code> and <code>FN_CALCULATE_FINE</code>.</div>
+                </div>
+                <form method="GET" class="d-flex gap-2">
+                    <input type="text" name="q" value="{{ search }}" class="form-control form-control-sm" placeholder="Search member, book, accession...">
+                    <button type="submit" class="btn btn-sm btn-navy">Search</button>
+                </form>
+            </div>
+
+            {% if active_borrows %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Member</th>
+                            <th>Book & Copy</th>
+                            <th>Due Date</th>
+                            <th>Est. Fine</th>
+                            <th class="text-end">Process Return</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for b in active_borrows %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ b.user_name }}</div>
+                                <div class="small text-muted">{{ b.user_email }}</div>
+                            </td>
+                            <td>
+                                <div class="fw-medium">{{ b.book_title }}</div>
+                                <div class="small"><code>{{ b.accession_number }}</code>
+                                    {% if b.return_requested == 1 %}
+                                        <span class="badge badge-soft-warning ms-1">Return Requested</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td>
+                                <div>{{ b.due_date.strftime('%Y-%m-%d') if b.due_date else '-' }}</div>
+                                {% if b.is_overdue == 1 %}
+                                    <span class="badge badge-soft-danger">Overdue ({{ -b.days_remaining }}d)</span>
+                                {% else %}
+                                    <span class="badge badge-soft-info">{{ b.days_remaining }}d left</span>
+                                {% endif %}
+                            </td>
+                            <td class="fw-semibold {% if b.estimated_fine > 0 %}text-danger{% endif %}">
+                                {{ "%.2f"|format(b.estimated_fine) }}
+                            </td>
+                            <td class="text-end">
+                                <form method="POST" action="{{ url_for('admin.return_book', borrow_id=b.borrow_id) }}"
+                                      class="d-inline-flex gap-1 align-items-center"
+                                      data-confirm="Confirm return of '{{ b.book_title }}' ({{ b.accession_number }})?">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <select name="condition_status" class="form-select form-select-sm" style="width:auto;">
+                                        <option value="">Good</option>
+                                        <option value="Fair">Fair</option>
+                                        <option value="Damaged">Damaged</option>
+                                        <option value="Lost">Lost</option>
+                                    </select>
+                                    <button type="submit" class="btn btn-sm btn-outline-success">Return</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center text-muted py-4">No active borrowings found.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,112 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Inventory & Copies — Admin{% endblock %}
+{% block page_heading %}Physical Book Copy Inventory{% endblock %}
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card card-lms p-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-plus-square me-2 text-teal"></i>Register Physical Copy</h5>
+            <form method="POST" novalidate>
+                {{ form.hidden_tag() }}
+                <div class="mb-3">
+                    {{ form.book_id.label(class="form-label fw-medium") }}
+                    {{ form.book_id(class="form-select") }}
+                </div>
+                <div class="mb-3">
+                    {{ form.accession_number.label(class="form-label fw-medium") }}
+                    {{ form.accession_number(class="form-control", placeholder="e.g., ACC-2026-01") }}
+                    {% for err in form.accession_number.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+                </div>
+                <div class="mb-3">
+                    {{ form.condition_status.label(class="form-label fw-medium") }}
+                    {{ form.condition_status(class="form-select") }}
+                </div>
+                {{ form.submit(class="btn btn-teal w-100") }}
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card card-lms p-3 mb-3">
+            <form method="GET" class="row g-2 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label small fw-medium">Search Accession / Title</label>
+                    <input type="text" name="q" value="{{ search }}" class="form-control form-control-sm" placeholder="ACC-...">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-medium">Book</label>
+                    <select name="book_id" class="form-select form-select-sm">
+                        <option value="">All Books</option>
+                        {% for b in books %}
+                        <option value="{{ b.book_id }}" {% if selected_book == b.book_id %}selected{% endif %}>{{ b.title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-medium">Status</label>
+                    <select name="status" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        {% for st in ['Available', 'Borrowed', 'Damaged', 'Lost'] %}
+                        <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2 d-grid">
+                    <button type="submit" class="btn btn-navy btn-sm">Filter</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card card-lms p-3">
+            {% if copies %}
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Accession #</th>
+                            <th>Book Title</th>
+                            <th>Status</th>
+                            <th>Condition</th>
+                            <th class="text-end">Update</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cp in copies %}
+                        <tr>
+                            <td><code>{{ cp.accession_number }}</code></td>
+                            <td class="fw-medium">{{ cp.book_title }}</td>
+                            <td>
+                                <span class="badge {% if cp.copy_status == 'Available' %}badge-soft-success{% elif cp.copy_status == 'Borrowed' %}badge-soft-warning{% else %}badge-soft-danger{% endif %}">
+                                    {{ cp.copy_status }}
+                                </span>
+                            </td>
+                            <td>{{ cp.condition_status }}</td>
+                            <td class="text-end">
+                                <form method="POST" action="{{ url_for('admin.update_copy', copy_id=cp.copy_id) }}" class="d-inline-flex gap-1 align-items-center">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <select name="copy_status" class="form-select form-select-sm" style="width:auto;" {% if cp.copy_status == 'Borrowed' %}disabled{% endif %}>
+                                        {% for st in ['Available', 'Damaged', 'Lost'] %}
+                                        <option value="{{ st }}" {% if cp.copy_status == st %}selected{% endif %}>{{ st }}</option>
+                                        {% endfor %}
+                                        {% if cp.copy_status == 'Borrowed' %}<option value="Borrowed" selected>Borrowed</option>{% endif %}
+                                    </select>
+                                    <select name="condition_status" class="form-select form-select-sm" style="width:auto;">
+                                        {% for cd in ['New', 'Good', 'Fair', 'Damaged', 'Lost'] %}
+                                        <option value="{{ cd }}" {% if cp.condition_status == cd %}selected{% endif %}>{{ cd }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center text-muted py-4">No physical copies match your filter.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

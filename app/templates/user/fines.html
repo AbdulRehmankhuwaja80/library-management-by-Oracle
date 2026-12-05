@@ -1,0 +1,75 @@
+{% extends "user/base_user.html" %}
+{% block title %}My Fines — Library Management System{% endblock %}
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold mb-1">Fines & Payment Status</h2>
+    <p class="text-muted mb-0">View assessed overdue fines and payment status. Payments are recorded at the library desk by an administrator.</p>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card stat-card p-3">
+            <div class="small text-muted">Outstanding Unpaid Fines</div>
+            <div class="fs-3 fw-bold text-danger mt-1">{{ "%.2f"|format(summary.unpaid_amount if summary else 0) }}</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card p-3">
+            <div class="small text-muted">Total Paid</div>
+            <div class="fs-3 fw-bold text-success mt-1">{{ "%.2f"|format(summary.paid_amount if summary else 0) }}</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card p-3">
+            <div class="small text-muted">Waived Fines</div>
+            <div class="fs-3 fw-bold text-info mt-1">{{ "%.2f"|format(summary.waived_amount if summary else 0) }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="card card-lms p-4">
+    <h5 class="fw-bold mb-3">Itemized Fine Details</h5>
+    {% if fines %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Book</th>
+                    <th>Reason</th>
+                    <th>Assessed</th>
+                    <th>Total Fine</th>
+                    <th>Paid</th>
+                    <th>Balance</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in fines %}
+                <tr>
+                    <td>
+                        <div class="fw-semibold">{{ f.book_title }}</div>
+                        <div class="small text-muted">Copy: {{ f.accession_number }}</div>
+                    </td>
+                    <td>{{ f.reason }}</td>
+                    <td>{{ f.assessed_at.strftime('%Y-%m-%d') if f.assessed_at else '-' }}</td>
+                    <td>{{ "%.2f"|format(f.amount) }}</td>
+                    <td>{{ "%.2f"|format(f.paid_total) }}</td>
+                    <td class="fw-semibold">{{ "%.2f"|format(f.remaining_amount) }}</td>
+                    <td>
+                        <span class="badge {% if f.fine_status == 'Paid' %}badge-soft-success{% elif f.fine_status == 'Waived' %}badge-soft-info{% else %}badge-soft-danger{% endif %}">
+                            {{ f.fine_status }}
+                        </span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="text-center text-muted py-4">
+        <i class="bi bi-check-circle display-5 text-success d-block mb-2"></i>
+        You have no fines on record!
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

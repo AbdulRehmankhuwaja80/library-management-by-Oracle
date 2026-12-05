@@ -1,0 +1,91 @@
+{% extends "user/base_user.html" %}
+{% block title %}My Reservations — Library Management System{% endblock %}
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold mb-1">Book Reservations & Borrowing Requests</h2>
+    <p class="text-muted mb-0">Submit new requests, monitor approval status, or cancel pending reservations.</p>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card card-lms p-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-plus-circle me-2 text-teal"></i>New Reservation Request</h5>
+            <form method="POST" novalidate>
+                {{ form.hidden_tag() }}
+                <div class="mb-3">
+                    {{ form.book_id.label(class="form-label fw-medium") }}
+                    {{ form.book_id(class="form-select") }}
+                </div>
+                <div class="mb-3">
+                    {{ form.notes.label(class="form-label fw-medium") }}
+                    {{ form.notes(class="form-control", rows=3, placeholder="Optional note for the librarian...") }}
+                </div>
+                {{ form.submit(class="btn btn-teal w-100") }}
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card card-lms p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <h5 class="fw-bold mb-0">My Reservation History</h5>
+                <div class="btn-group btn-group-sm">
+                    <a href="{{ url_for('user.reservations') }}" class="btn {% if not status_filter %}btn-navy{% else %}btn-outline-secondary{% endif %}">All</a>
+                    {% for st in ['Pending', 'Approved', 'Fulfilled', 'Rejected', 'Cancelled'] %}
+                    <a href="{{ url_for('user.reservations', status=st) }}" class="btn {% if status_filter == st %}btn-navy{% else %}btn-outline-secondary{% endif %}">{{ st }}</a>
+                    {% endfor %}
+                </div>
+            </div>
+
+            {% if reservations %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Book</th>
+                            <th>Request Date</th>
+                            <th>Status</th>
+                            <th>Reviewed By</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in reservations %}
+                        <tr>
+                            <td>
+                                <a href="{{ url_for('user.book_detail', book_id=r.book_id) }}" class="fw-semibold text-decoration-none">{{ r.book_title }}</a>
+                                <div class="small text-muted">{{ r.authors }}</div>
+                            </td>
+                            <td>{{ r.reservation_date.strftime('%Y-%m-%d %H:%M') if r.reservation_date else '-' }}</td>
+                            <td>
+                                <span class="badge {% if r.reservation_status == 'Approved' %}badge-soft-success{% elif r.reservation_status == 'Pending' %}badge-soft-warning{% elif r.reservation_status == 'Fulfilled' %}badge-soft-info{% elif r.reservation_status == 'Rejected' %}badge-soft-danger{% else %}badge-soft-secondary{% endif %}">
+                                    {{ r.reservation_status }}
+                                </span>
+                            </td>
+                            <td>{{ r.approved_by_name or '-' }}</td>
+                            <td class="text-end">
+                                {% if r.reservation_status == 'Pending' %}
+                                <form method="POST" action="{{ url_for('user.cancel_reservation', reservation_id=r.reservation_id) }}"
+                                      data-confirm="Cancel this pending reservation?">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button>
+                                </form>
+                                {% else %}
+                                    <span class="text-muted small">—</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center text-muted py-4">
+                <i class="bi bi-bookmark display-5 d-block mb-2"></i>
+                No reservations match the selected filter.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

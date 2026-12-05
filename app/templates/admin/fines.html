@@ -1,0 +1,125 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Fine Management — Admin{% endblock %}
+{% block page_heading %}Fines & Payments{% endblock %}
+{% block content %}
+<div class="card card-lms p-3 mb-4">
+    <form method="GET" class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label small fw-medium">Search Member or Book</label>
+            <input type="text" name="q" value="{{ search }}" class="form-control" placeholder="Search fines...">
+        </div>
+        <div class="col-md-5">
+            <label class="form-label small fw-medium">Fine Status</label>
+            <select name="status" class="form-select">
+                <option value="">All</option>
+                <option value="Unpaid" {% if status_filter == 'Unpaid' %}selected{% endif %}>Unpaid</option>
+                <option value="Paid" {% if status_filter == 'Paid' %}selected{% endif %}>Paid</option>
+                <option value="Waived" {% if status_filter == 'Waived' %}selected{% endif %}>Waived</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-grid">
+            <button type="submit" class="btn btn-navy">Filter</button>
+        </div>
+    </form>
+</div>
+
+<div class="card card-lms p-3 mb-4">
+    <h5 class="fw-bold mb-3">Assessed Fines</h5>
+    {% if fines %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Member</th>
+                    <th>Book & Reason</th>
+                    <th>Assessed</th>
+                    <th>Paid</th>
+                    <th>Balance</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in fines %}
+                <tr>
+                    <td>#{{ f.fine_id }}</td>
+                    <td>
+                        <div class="fw-semibold">{{ f.user_name }}</div>
+                        <div class="small text-muted">{{ f.user_email }}</div>
+                    </td>
+                    <td>
+                        <div class="fw-medium">{{ f.book_title }}</div>
+                        <div class="small text-muted">{{ f.reason }}</div>
+                    </td>
+                    <td>{{ "%.2f"|format(f.amount) }}</td>
+                    <td>{{ "%.2f"|format(f.paid_total) }}</td>
+                    <td class="fw-bold">{{ "%.2f"|format(f.remaining_amount) }}</td>
+                    <td>
+                        <span class="badge {% if f.fine_status == 'Paid' %}badge-soft-success{% elif f.fine_status == 'Waived' %}badge-soft-info{% else %}badge-soft-danger{% endif %}">
+                            {{ f.fine_status }}
+                        </span>
+                    </td>
+                    <td class="text-end">
+                        {% if f.fine_status == 'Unpaid' %}
+                        <div class="d-inline-flex gap-1 align-items-center">
+                            <form method="POST" action="{{ url_for('admin.pay_fine', fine_id=f.fine_id) }}" class="d-inline-flex gap-1">
+                                {{ payment_form.hidden_tag() }}
+                                <input type="number" step="0.01" min="0.01" max="{{ f.remaining_amount }}" name="amount"
+                                       value="{{ '%.2f'|format(f.remaining_amount) }}" class="form-control form-control-sm" style="width:85px;" required>
+                                <select name="payment_method" class="form-select form-select-sm" style="width:auto;">
+                                    <option value="Cash">Cash</option>
+                                    <option value="Card">Card</option>
+                                    <option value="Bank Transfer">Bank</option>
+                                    <option value="Online">Online</option>
+                                </select>
+                                <input type="text" name="payment_reference" placeholder="Ref #" class="form-control form-control-sm" style="width:90px;">
+                                <button type="submit" class="btn btn-sm btn-teal">Pay</button>
+                            </form>
+                            <form method="POST" action="{{ url_for('admin.waive_fine', fine_id=f.fine_id) }}"
+                                  data-confirm="Waive fine #{{ f.fine_id }}?">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary">Waive</button>
+                            </form>
+                        </div>
+                        {% else %}
+                            <span class="text-muted small">—</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="text-center text-muted py-4">No fines match your filter.</div>
+    {% endif %}
+</div>
+
+<div class="card card-lms p-3">
+    <h5 class="fw-bold mb-3">Recent Payment History</h5>
+    {% if payments %}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Payment #</th><th>Member</th><th>Book</th><th>Amount</th><th>Method</th><th>Ref</th><th>Recorded By</th><th>Date</th></tr></thead>
+            <tbody>
+                {% for p in payments %}
+                <tr>
+                    <td>#{{ p.payment_id }}</td>
+                    <td>{{ p.user_name }}</td>
+                    <td>{{ p.book_title }}</td>
+                    <td class="fw-semibold text-success">{{ "%.2f"|format(p.amount) }}</td>
+                    <td>{{ p.payment_method }}</td>
+                    <td>{{ p.payment_reference or '-' }}</td>
+                    <td>{{ p.recorded_by_name }}</td>
+                    <td>{{ p.payment_date.strftime('%Y-%m-%d %H:%M') if p.payment_date else '-' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-muted small mb-0">No payments recorded yet.</p>
+    {% endif %}
+</div>
+{% endblock %}

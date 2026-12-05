@@ -1,0 +1,112 @@
+{% extends "user/base_user.html" %}
+{% block title %}Advanced Search — Library Management System{% endblock %}
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold mb-1">Advanced Book Search</h2>
+    <p class="text-muted mb-0">Search across titles, authors, ISBNs, categories, availability, and publication year.</p>
+</div>
+
+<div class="card card-lms p-3 p-md-4 mb-4">
+    <form method="GET" action="{{ url_for('user.search_books') }}" class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label fw-medium">Keyword (Title, Author, ISBN)</label>
+            <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="e.g., Clean Code, Cormen, 978...">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label fw-medium">Category</label>
+            <select name="category_id" class="form-select">
+                <option value="">All Categories</option>
+                {% for cat in categories %}
+                <option value="{{ cat.category_id }}" {% if selected_category == cat.category_id %}selected{% endif %}>{{ cat.category_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label fw-medium">Availability</label>
+            <select name="availability" class="form-select">
+                <option value="">All</option>
+                <option value="available" {% if availability == 'available' %}selected{% endif %}>Available Only</option>
+                <option value="unavailable" {% if availability == 'unavailable' %}selected{% endif %}>Unavailable Only</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label fw-medium">Publication Year</label>
+            <select name="pub_year" class="form-select">
+                <option value="">Any Year</option>
+                {% for y in years %}
+                <option value="{{ y }}" {% if pub_year == y %}selected{% endif %}>{{ y }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-1 d-grid">
+            <button type="submit" class="btn btn-teal"><i class="bi bi-search"></i></button>
+        </div>
+    </form>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <span class="text-muted small">Found <strong>{{ total }}</strong> matching record(s).</span>
+    {% if query or selected_category or availability or pub_year %}
+        <a href="{{ url_for('user.search_books') }}" class="btn btn-sm btn-outline-secondary">Clear Filters</a>
+    {% endif %}
+</div>
+
+{% if books %}
+<div class="card card-lms p-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>Author(s)</th>
+                    <th>Category</th>
+                    <th>ISBN</th>
+                    <th>Year</th>
+                    <th>Availability</th>
+                    <th class="text-end">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in books %}
+                <tr>
+                    <td class="fw-semibold">{{ b.title }}</td>
+                    <td>{{ b.authors }}</td>
+                    <td><span class="badge bg-light text-dark border">{{ b.category_name }}</span></td>
+                    <td><code>{{ b.isbn }}</code></td>
+                    <td>{{ b.publication_year or '-' }}</td>
+                    <td>
+                        {% if b.available_copies > 0 %}
+                            <span class="badge badge-soft-success">{{ b.available_copies }} / {{ b.total_copies }} Available</span>
+                        {% else %}
+                            <span class="badge badge-soft-danger">0 / {{ b.total_copies }} Available</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <a href="{{ url_for('user.book_detail', book_id=b.book_id) }}" class="btn btn-sm btn-outline-primary">View Details</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if total_pages > 1 %}
+<nav class="mt-4">
+    <ul class="pagination justify-content-center">
+        {% for p in range(1, total_pages + 1) %}
+        <li class="page-item {% if p == page %}active{% endif %}">
+            <a class="page-link" href="{{ url_for('user.search_books', q=query, category_id=selected_category, availability=availability, pub_year=pub_year, page=p) }}">{{ p }}</a>
+        </li>
+        {% endfor %}
+    </ul>
+</nav>
+{% endif %}
+{% else %}
+<div class="card card-lms p-5 text-center text-muted">
+    <i class="bi bi-search display-4 d-block mb-3"></i>
+    <h5>No matching books found</h5>
+    <p class="mb-0">Try broadening your search keyword or adjusting the category and availability filters.</p>
+</div>
+{% endif %}
+{% endblock %}

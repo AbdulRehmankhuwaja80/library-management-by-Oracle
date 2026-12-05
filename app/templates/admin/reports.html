@@ -1,0 +1,107 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Reports & Analytics — Admin{% endblock %}
+{% block page_heading %}Reports & Analytics{% endblock %}
+{% block content %}
+<div class="card card-lms p-4 mb-4">
+    <form method="GET" class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small fw-medium">Report Type</label>
+            <select name="type" class="form-select">
+                {% for key, label in report_options %}
+                <option value="{{ key }}" {% if report_type == key %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-medium">From Date</label>
+            <input type="date" name="start_date" value="{{ start_date }}" class="form-control">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-medium">To Date</label>
+            <input type="date" name="end_date" value="{{ end_date }}" class="form-control">
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-navy flex-grow-1">Generate</button>
+            <a href="{{ url_for('admin.export_report', type=report_type, start_date=start_date, end_date=end_date) }}"
+               class="btn btn-teal" title="Export CSV"><i class="bi bi-download"></i></a>
+        </div>
+    </form>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-6">
+        <div class="card card-lms p-4 h-100">
+            <h6 class="fw-bold mb-3">Physical Copy Status Distribution</h6>
+            <canvas id="copyStatusChart" height="140"></canvas>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card card-lms p-4 h-100">
+            <h6 class="fw-bold mb-3">Fine Status Breakdown</h6>
+            <canvas id="fineStatusChart" height="140"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="card card-lms p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0">{{ report_data.title }}</h5>
+        <span class="badge bg-light text-dark border">{{ report_data.rows|length }} row(s)</span>
+    </div>
+    {% if report_data.rows %}
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    {% for col in report_data.columns %}
+                    <th>{{ col.replace('_', ' ') }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in report_data.rows %}
+                <tr>
+                    {% for col in report_data.columns %}
+                    <td>{{ row.get(col.lower()) if row.get(col.lower()) is not none else '-' }}</td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="text-center text-muted py-4">No records found for this report criteria.</div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const repCharts = {{ charts | tojson }};
+new Chart(document.getElementById('copyStatusChart'), {
+    type: 'bar',
+    data: {
+        labels: repCharts.copy_labels.length ? repCharts.copy_labels : ['None'],
+        datasets: [{
+            label: 'Copies',
+            data: repCharts.copy_counts.length ? repCharts.copy_counts : [0],
+            backgroundColor: ['#00897b', '#f59e0b', '#ef4444', '#64748b']
+        }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+});
+
+new Chart(document.getElementById('fineStatusChart'), {
+    type: 'bar',
+    data: {
+        labels: repCharts.fine_labels.length ? repCharts.fine_labels : ['No Fines'],
+        datasets: [{
+            label: 'Amount',
+            data: repCharts.fine_amounts.length ? repCharts.fine_amounts : [0],
+            backgroundColor: ['#10b981', '#ef4444', '#3b82f6']
+        }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+});
+</script>
+{% endblock %}

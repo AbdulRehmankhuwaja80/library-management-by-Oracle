@@ -1,0 +1,75 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Authors — Admin{% endblock %}
+{% block page_heading %}Author Management{% endblock %}
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card card-lms p-4">
+            <h5 class="fw-bold mb-3" id="authorFormTitle">Add Author</h5>
+            <form method="POST">
+                {{ form.hidden_tag() }}
+                <input type="hidden" name="edit_author_id" id="edit_author_id" value="">
+                <div class="mb-3">
+                    {{ form.author_name.label(class="form-label fw-medium") }}
+                    {{ form.author_name(class="form-control", id="author_name_input") }}
+                </div>
+                <div class="mb-3">
+                    {{ form.biography.label(class="form-label fw-medium") }}
+                    {{ form.biography(class="form-control", rows=3, id="author_bio_input") }}
+                </div>
+                <div class="d-flex gap-2">
+                    {{ form.submit(class="btn btn-teal flex-grow-1") }}
+                    <button type="button" class="btn btn-outline-secondary d-none" id="authorCancelEdit" onclick="resetAuthorForm()">Reset</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="card card-lms p-3">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead><tr><th>Author</th><th>Biography</th><th>Books</th><th class="text-end">Actions</th></tr></thead>
+                    <tbody>
+                        {% for a in authors %}
+                        <tr>
+                            <td class="fw-semibold">{{ a.author_name }}</td>
+                            <td class="small text-muted">{{ a.biography or '-' }}</td>
+                            <td><span class="badge bg-light text-dark border">{{ a.book_count }}</span></td>
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-1">
+                                    <button type="button" class="btn btn-sm btn-outline-primary"
+                                            onclick='editAuthor({{ a.author_id }}, {{ a.author_name|tojson }}, {{ (a.biography or "")|tojson }})'>Edit</button>
+                                    <form method="POST" action="{{ url_for('admin.delete_author', author_id=a.author_id) }}"
+                                          data-confirm="Delete author '{{ a.author_name }}'?">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+function editAuthor(id, name, bio) {
+    document.getElementById('edit_author_id').value = id;
+    document.getElementById('author_name_input').value = name;
+    document.getElementById('author_bio_input').value = bio;
+    document.getElementById('authorFormTitle').textContent = 'Edit Author #' + id;
+    document.getElementById('authorCancelEdit').classList.remove('d-none');
+}
+function resetAuthorForm() {
+    document.getElementById('edit_author_id').value = '';
+    document.getElementById('author_name_input').value = '';
+    document.getElementById('author_bio_input').value = '';
+    document.getElementById('authorFormTitle').textContent = 'Add Author';
+    document.getElementById('authorCancelEdit').classList.add('d-none');
+}
+</script>
+{% endblock %}

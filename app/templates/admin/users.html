@@ -1,0 +1,123 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}User Management — Admin{% endblock %}
+{% block page_heading %}User Management{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">Registered Members</h2>
+        <p class="text-muted mb-0">Search members, review borrowing & fine profiles, or toggle account status.</p>
+    </div>
+    <button class="btn btn-teal" data-bs-toggle="modal" data-bs-target="#addUserModal">
+        <i class="bi bi-person-plus me-1"></i>Register Member
+    </button>
+</div>
+
+<div class="card card-lms p-3 mb-4">
+    <form method="GET" class="row g-2 align-items-end">
+        <div class="col-md-6">
+            <label class="form-label small fw-medium">Search Name, Email, or Phone</label>
+            <input type="text" name="q" value="{{ search }}" class="form-control" placeholder="Search members...">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-medium">Account Status</label>
+            <select name="status" class="form-select">
+                <option value="">All Statuses</option>
+                <option value="Active" {% if status_filter == 'Active' %}selected{% endif %}>Active</option>
+                <option value="Inactive" {% if status_filter == 'Inactive' %}selected{% endif %}>Inactive</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-grid">
+            <button type="submit" class="btn btn-navy"><i class="bi bi-search me-1"></i>Filter</button>
+        </div>
+    </form>
+</div>
+
+<div class="card card-lms p-3">
+    {% if users %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Member Name</th>
+                    <th>Email</th>
+                    <th>Phone</th>
+                    <th>Active Borrows</th>
+                    <th>Unpaid Fines</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                <tr>
+                    <td>#{{ u.user_id }}</td>
+                    <td class="fw-semibold">{{ u.full_name }}</td>
+                    <td>{{ u.email }}</td>
+                    <td>{{ u.phone or '-' }}</td>
+                    <td>{{ u.active_borrows }}</td>
+                    <td>{{ "%.2f"|format(u.unpaid_fines) }}</td>
+                    <td>
+                        <span class="badge {% if u.account_status == 'Active' %}badge-soft-success{% else %}badge-soft-danger{% endif %}">
+                            {{ u.account_status }}
+                        </span>
+                    </td>
+                    <td class="text-end">
+                        <div class="d-inline-flex gap-1">
+                            <a href="{{ url_for('admin.user_detail', user_id=u.user_id) }}" class="btn btn-sm btn-outline-primary">Manage</a>
+                            <form method="POST" action="{{ url_for('admin.toggle_user_status', user_id=u.user_id) }}"
+                                  data-confirm="Change account status for {{ u.full_name }}?">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm {% if u.account_status == 'Active' %}btn-outline-danger{% else %}btn-outline-success{% endif %}">
+                                    {% if u.account_status == 'Active' %}Deactivate{% else %}Activate{% endif %}
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="text-center text-muted py-4">No registered users match the current filter.</div>
+    {% endif %}
+</div>
+
+<!-- Create Member Modal -->
+<div class="modal fade" id="addUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST" novalidate>
+                {{ create_form.hidden_tag() }}
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Register New Member</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        {{ create_form.full_name.label(class="form-label fw-medium") }}
+                        {{ create_form.full_name(class="form-control") }}
+                    </div>
+                    <div class="mb-3">
+                        {{ create_form.email.label(class="form-label fw-medium") }}
+                        {{ create_form.email(class="form-control") }}
+                    </div>
+                    <div class="mb-3">
+                        {{ create_form.phone.label(class="form-label fw-medium") }}
+                        {{ create_form.phone(class="form-control") }}
+                    </div>
+                    <div class="mb-3">
+                        {{ create_form.password.label(class="form-label fw-medium") }}
+                        {{ create_form.password(class="form-control", placeholder="Min 8 chars, letters & digits") }}
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    {{ create_form.submit(class="btn btn-teal") }}
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

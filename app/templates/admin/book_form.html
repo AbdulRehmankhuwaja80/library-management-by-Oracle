@@ -1,0 +1,57 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{% if is_edit %}Edit Book{% else %}Add Book{% endif %} — Admin{% endblock %}
+{% block page_heading %}{% if is_edit %}Edit Book{% else %}Add New Book{% endif %}{% endblock %}
+{% block content %}
+<div class="mb-3">
+    <a href="{{ url_for('admin.books') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back to Catalogue</a>
+</div>
+
+<div class="card card-lms p-4" style="max-width: 820px;">
+    <h4 class="fw-bold mb-3">{% if is_edit %}Edit Book Details{% else %}Add New Book to Catalogue{% endif %}</h4>
+    <form method="POST" novalidate>
+        {{ form.hidden_tag() }}
+        <div class="row g-3">
+            <div class="col-md-4">
+                {{ form.isbn.label(class="form-label fw-medium") }}
+                {{ form.isbn(class="form-control", placeholder="9780132350884") }}
+                {% for err in form.isbn.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-md-8">
+                {{ form.title.label(class="form-label fw-medium") }}
+                {{ form.title(class="form-control", placeholder="Book Title") }}
+                {% for err in form.title.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+                {{ form.category_id.label(class="form-label fw-medium") }}
+                {{ form.category_id(class="form-select") }}
+            </div>
+            <div class="col-md-6">
+                {{ form.author_ids.label(class="form-label fw-medium") }}
+                {{ form.author_ids(class="form-select", size=5) }}
+                {% for err in form.author_ids.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-md-5">
+                {{ form.publisher.label(class="form-label fw-medium") }}
+                {{ form.publisher(class="form-control") }}
+            </div>
+            <div class="col-md-3">
+                {{ form.publication_year.label(class="form-label fw-medium") }}
+                {{ form.publication_year(class="form-control", placeholder="2024") }}
+                {% for err in form.publication_year.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-md-4">
+                {{ form.shelf_location.label(class="form-label fw-medium") }}
+                {{ form.shelf_location(class="form-control", placeholder="e.g., SE-A1") }}
+            </div>
+            <div class="col-12">
+                {{ form.description.label(class="form-label fw-medium") }}
+                {{ form.description(class="form-control", rows=3) }}
+            </div>
+        </div>
+        <div class="mt-4 d-flex gap-2">
+            {{ form.submit(class="btn btn-teal") }}
+            <a href="{{ url_for('admin.books') }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,99 @@
+{% extends "user/base_user.html" %}
+{% block title %}My Borrowings — Library Management System{% endblock %}
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold mb-1">My Library & Borrowing History</h2>
+    <p class="text-muted mb-0">Track your active loans, due dates, return requests, and past borrowings.</p>
+</div>
+
+<div class="card card-lms p-4 mb-4">
+    <h5 class="fw-bold mb-3"><i class="bi bi-journal-bookmark-fill me-2 text-primary"></i>Currently Borrowed Books</h5>
+    {% if active_borrows %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Book Title</th>
+                    <th>Accession #</th>
+                    <th>Issue Date</th>
+                    <th>Due Date</th>
+                    <th>Status</th>
+                    <th class="text-end">Return Request</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in active_borrows %}
+                <tr>
+                    <td><a href="{{ url_for('user.book_detail', book_id=b.book_id) }}" class="fw-semibold text-decoration-none">{{ b.book_title }}</a></td>
+                    <td><code>{{ b.accession_number }}</code></td>
+                    <td>{{ b.issue_date.strftime('%Y-%m-%d') if b.issue_date else '-' }}</td>
+                    <td>{{ b.due_date.strftime('%Y-%m-%d') if b.due_date else '-' }}</td>
+                    <td>
+                        {% if b.overdue_days > 0 %}
+                            <span class="badge badge-soft-danger">Overdue ({{ b.overdue_days }} days)</span>
+                        {% else %}
+                            <span class="badge badge-soft-info">Active</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        {% if b.return_requested == 1 %}
+                            <span class="badge badge-soft-warning">Return Requested</span>
+                        {% else %}
+                            <form method="POST" action="{{ url_for('user.request_return', borrow_id=b.borrow_id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-primary">Request Return</button>
+                            </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="text-center text-muted py-3">You have no books currently checked out.</div>
+    {% endif %}
+</div>
+
+<div class="card card-lms p-4">
+    <h5 class="fw-bold mb-3"><i class="bi bi-clock-history me-2 text-secondary"></i>Previous Borrowing History</h5>
+    {% if past_borrows %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Book Title</th>
+                    <th>Accession #</th>
+                    <th>Issue Date</th>
+                    <th>Due Date</th>
+                    <th>Return Date</th>
+                    <th>Fine</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in past_borrows %}
+                <tr>
+                    <td><a href="{{ url_for('user.book_detail', book_id=b.book_id) }}" class="fw-semibold text-decoration-none">{{ b.book_title }}</a></td>
+                    <td><code>{{ b.accession_number }}</code></td>
+                    <td>{{ b.issue_date.strftime('%Y-%m-%d') if b.issue_date else '-' }}</td>
+                    <td>{{ b.due_date.strftime('%Y-%m-%d') if b.due_date else '-' }}</td>
+                    <td>{{ b.return_date.strftime('%Y-%m-%d') if b.return_date else '-' }}</td>
+                    <td>
+                        {% if b.fine_amount %}
+                            <span class="badge {% if b.fine_status == 'Paid' %}badge-soft-success{% elif b.fine_status == 'Waived' %}badge-soft-info{% else %}badge-soft-danger{% endif %}">
+                                {{ "%.2f"|format(b.fine_amount) }} ({{ b.fine_status }})
+                            </span>
+                        {% else %}
+                            <span class="text-muted small">None</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="text-center text-muted py-3">No past borrowing records found.</div>
+    {% endif %}
+</div>
+{% endblock %}

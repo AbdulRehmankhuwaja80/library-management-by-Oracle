@@ -1,0 +1,90 @@
+{% extends "user/base_user.html" %}
+{% block title %}My Profile — Library Management System{% endblock %}
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold mb-1">My Profile & Account Security</h2>
+    <p class="text-muted mb-0">View your membership details, update contact information, or change your password.</p>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card card-lms p-4 h-100">
+            <div class="text-center mb-3">
+                <div class="stat-icon bg-primary bg-opacity-10 text-primary mx-auto mb-2" style="width:64px;height:64px;font-size:2rem;">
+                    <i class="bi bi-person-badge"></i>
+                </div>
+                <h5 class="fw-bold mb-0">{{ user.full_name }}</h5>
+                <div class="text-muted small">{{ user.email }}</div>
+                <span class="badge mt-2 {% if user.account_status == 'Active' %}badge-soft-success{% else %}badge-soft-danger{% endif %}">
+                    {{ user.account_status }}
+                </span>
+            </div>
+            <hr>
+            <div class="small">
+                <div class="d-flex justify-content-between py-1">
+                    <span class="text-muted">Member ID</span>
+                    <span class="fw-semibold">#{{ user.user_id }}</span>
+                </div>
+                <div class="d-flex justify-content-between py-1">
+                    <span class="text-muted">Phone</span>
+                    <span class="fw-semibold">{{ user.phone or 'Not provided' }}</span>
+                </div>
+                <div class="d-flex justify-content-between py-1">
+                    <span class="text-muted">Member Since</span>
+                    <span class="fw-semibold">{{ user.created_at.strftime('%Y-%m-%d') if user.created_at else '-' }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card card-lms p-4 h-100">
+            <h5 class="fw-bold mb-3"><i class="bi bi-pencil-square me-2 text-primary"></i>Update Profile</h5>
+            <form method="POST" novalidate>
+                {{ profile_form.hidden_tag() }}
+                <div class="mb-3">
+                    {{ profile_form.full_name.label(class="form-label fw-medium") }}
+                    {{ profile_form.full_name(class="form-control") }}
+                    {% for err in profile_form.full_name.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-medium">Email Address</label>
+                    <input type="text" class="form-control" value="{{ user.email }}" disabled>
+                    <div class="form-text">Email address cannot be modified directly.</div>
+                </div>
+                <div class="mb-3">
+                    {{ profile_form.phone.label(class="form-label fw-medium") }}
+                    {{ profile_form.phone(class="form-control") }}
+                    {% for err in profile_form.phone.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+                </div>
+                {{ profile_form.submit_profile(class="btn btn-teal w-100") }}
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card card-lms p-4 h-100">
+            <h5 class="fw-bold mb-3"><i class="bi bi-key me-2 text-warning"></i>Change Password</h5>
+            <form method="POST" novalidate>
+                {{ password_form.hidden_tag() }}
+                <div class="mb-3">
+                    {{ password_form.current_password.label(class="form-label fw-medium") }}
+                    {{ password_form.current_password(class="form-control") }}
+                    {% for err in password_form.current_password.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+                </div>
+                <div class="mb-3">
+                    {{ password_form.new_password.label(class="form-label fw-medium") }}
+                    {{ password_form.new_password(class="form-control", placeholder="Min 8 chars, letters & digits") }}
+                    {% for err in password_form.new_password.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+                </div>
+                <div class="mb-3">
+                    {{ password_form.confirm_password.label(class="form-label fw-medium") }}
+                    {{ password_form.confirm_password(class="form-control") }}
+                    {% for err in password_form.confirm_password.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+                </div>
+                {{ password_form.submit_password(class="btn btn-navy w-100") }}
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

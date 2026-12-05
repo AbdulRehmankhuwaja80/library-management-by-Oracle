@@ -1,0 +1,98 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Reservations — Admin{% endblock %}
+{% block page_heading %}Reservation Management{% endblock %}
+{% block content %}
+<div class="card card-lms p-3 mb-4">
+    <form method="GET" class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label small fw-medium">Search Member or Book</label>
+            <input type="text" name="q" value="{{ search }}" class="form-control" placeholder="Search reservations...">
+        </div>
+        <div class="col-md-5">
+            <label class="form-label small fw-medium">Status</label>
+            <select name="status" class="form-select">
+                <option value="">All Statuses</option>
+                {% for st in ['Pending', 'Approved', 'Fulfilled', 'Rejected', 'Cancelled'] %}
+                <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2 d-grid">
+            <button type="submit" class="btn btn-navy">Filter</button>
+        </div>
+    </form>
+</div>
+
+<div class="card card-lms p-3">
+    {% if reservations %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Member</th>
+                    <th>Book</th>
+                    <th>Avail. Copies</th>
+                    <th>Requested</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in reservations %}
+                <tr>
+                    <td>#{{ r.reservation_id }}</td>
+                    <td>
+                        <div class="fw-semibold">{{ r.user_name }}</div>
+                        <div class="small text-muted">{{ r.user_email }}</div>
+                    </td>
+                    <td>
+                        <div class="fw-medium">{{ r.book_title }}</div>
+                        {% if r.notes %}<div class="small text-muted">Note: {{ r.notes }}</div>{% endif %}
+                    </td>
+                    <td>
+                        <span class="badge {% if r.available_copies > 0 %}badge-soft-success{% else %}badge-soft-danger{% endif %}">
+                            {{ r.available_copies }}
+                        </span>
+                    </td>
+                    <td>{{ r.reservation_date.strftime('%Y-%m-%d %H:%M') if r.reservation_date else '-' }}</td>
+                    <td>
+                        <span class="badge {% if r.reservation_status == 'Approved' %}badge-soft-success{% elif r.reservation_status == 'Pending' %}badge-soft-warning{% elif r.reservation_status == 'Fulfilled' %}badge-soft-info{% elif r.reservation_status == 'Rejected' %}badge-soft-danger{% else %}badge-soft-secondary{% endif %}">
+                            {{ r.reservation_status }}
+                        </span>
+                    </td>
+                    <td class="text-end">
+                        <div class="d-inline-flex gap-1">
+                            {% if r.reservation_status == 'Pending' %}
+                                <form method="POST" action="{{ url_for('admin.approve_reservation', reservation_id=r.reservation_id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-success">Approve</button>
+                                </form>
+                                <form method="POST" action="{{ url_for('admin.reject_reservation', reservation_id=r.reservation_id) }}"
+                                      data-confirm="Reject reservation #{{ r.reservation_id }}?">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Reject</button>
+                                </form>
+                            {% elif r.reservation_status == 'Approved' %}
+                                <a href="{{ url_for('admin.circulation', user_id=r.user_id, reservation_id=r.reservation_id) }}"
+                                   class="btn btn-sm btn-teal">Issue Copy</a>
+                                <form method="POST" action="{{ url_for('admin.cancel_reservation', reservation_id=r.reservation_id) }}"
+                                      data-confirm="Cancel approved reservation #{{ r.reservation_id }}?">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">Cancel</button>
+                                </form>
+                            {% else %}
+                                <span class="text-muted small">—</span>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="text-center text-muted py-4">No reservations found.</div>
+    {% endif %}
+</div>
+{% endblock %}

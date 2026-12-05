@@ -1,0 +1,139 @@
+{% extends "user/base_user.html" %}
+{% block title %}{{ book.title }} — Library Management System{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{{ url_for('user.browse_books') }}">Catalogue</a></li>
+        <li class="breadcrumb-item active">{{ book.title }}</li>
+    </ol>
+</nav>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card card-lms p-4 mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                <div>
+                    <span class="badge bg-primary bg-opacity-10 text-primary mb-2">{{ book.category_name }}</span>
+                    <h2 class="fw-bold mb-1">{{ book.title }}</h2>
+                    <p class="text-muted mb-0">By <strong>{{ book.authors }}</strong></p>
+                </div>
+                {% if book.available_copies > 0 %}
+                    <span class="badge badge-soft-success fs-6 px-3 py-2">{{ book.available_copies }} of {{ book.total_copies }} Copies Available</span>
+                {% else %}
+                    <span class="badge badge-soft-danger fs-6 px-3 py-2">Currently Unavailable (0/{{ book.total_copies }})</span>
+                {% endif %}
+            </div>
+
+            <p class="mb-4">{{ book.description or 'No description provided for this title.' }}</p>
+
+            <div class="row g-3 small bg-light rounded p-3 mb-4">
+                <div class="col-sm-6 col-md-3"><span class="text-muted d-block">ISBN</span><strong>{{ book.isbn }}</strong></div>
+                <div class="col-sm-6 col-md-3"><span class="text-muted d-block">Publisher</span><strong>{{ book.publisher or 'N/A' }}</strong></div>
+                <div class="col-sm-6 col-md-3"><span class="text-muted d-block">Publication Year</span><strong>{{ book.publication_year or 'N/A' }}</strong></div>
+                <div class="col-sm-6 col-md-3"><span class="text-muted d-block">Shelf Location</span><strong>{{ book.shelf_location or 'General' }}</strong></div>
+            </div>
+
+            <h6 class="fw-bold mb-2">Physical Inventory Copies</h6>
+            {% if book.copies %}
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered align-middle mb-0">
+                        <thead>
+                            <tr><th>Accession #</th><th>Availability Status</th><th>Physical Condition</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for cp in book.copies %}
+                            <tr>
+                                <td><code>{{ cp.accession_number }}</code></td>
+                                <td>
+                                    <span class="badge {% if cp.copy_status == 'Available' %}badge-soft-success{% elif cp.copy_status == 'Borrowed' %}badge-soft-warning{% else %}badge-soft-danger{% endif %}">
+                                        {{ cp.copy_status }}
+                                    </span>
+                                </td>
+                                <td>{{ cp.condition_status }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="text-muted small mb-0">No physical copies are registered for this title yet.</p>
+            {% endif %}
+        </div>
+
+        <div class="card card-lms p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0"><i class="bi bi-star-fill text-warning me-2"></i>Reader Ratings & Reviews</h5>
+                {% if book.avg_rating %}
+                    <span class="badge bg-warning text-dark">{{ book.avg_rating }} / 5 ({{ book.review_count }} reviews)</span>
+                {% endif %}
+            </div>
+            {% if book.feedback %}
+                {% for fb in book.feedback %}
+                <div class="border-bottom pb-3 mb-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <strong>{{ fb.user_name }}</strong>
+                        <span class="badge bg-warning bg-opacity-25 text-dark">{{ fb.rating }} / 5 ★</span>
+                    </div>
+                    <div class="text-muted small mb-1">{{ fb.created_at.strftime('%Y-%m-%d') if fb.created_at else '' }}</div>
+                    <p class="mb-0">{{ fb.comments }}</p>
+                </div>
+                {% endfor %}
+            {% else %}
+                <p class="text-muted small mb-0">No reviews yet. Be the first to rate this book!</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card card-lms p-4 mb-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-bookmark-plus me-2 text-teal"></i>Borrowing / Reservation</h5>
+            {% if active_reservation %}
+                <div class="alert alert-info small">
+                    You already have an active <strong>{{ active_reservation.reservation_status }}</strong> reservation for this book
+                    (requested {{ active_reservation.reservation_date.strftime('%Y-%m-%d') if active_reservation.reservation_date else '' }}).
+                </div>
+                <a href="{{ url_for('user.reservations') }}" class="btn btn-outline-primary w-100">Manage My Reservations</a>
+            {% else %}
+                <p class="small text-muted">
+                    {% if book.available_copies > 0 %}
+                        Submit a borrowing reservation request. Once approved by a librarian, visit the circulation desk to pick up your copy.
+                    {% else %}
+                        All copies are currently unavailable. Reserve this book to join the queue.
+                    {% endif %}
+                </p>
+                <form method="POST" action="{{ url_for('user.reservations') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="quick_book_id" value="{{ book.book_id }}">
+                    <input type="hidden" name="next" value="{{ url_for('user.book_detail', book_id=book.book_id) }}">
+                    <div class="mb-3">
+                        <label class="form-label small fw-medium">Notes (Optional)</label>
+                        <textarea name="notes" rows="2" class="form-control form-control-sm" placeholder="Preferred pickup date or note..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-teal w-100">
+                        <i class="bi bi-bookmark-check me-1"></i>
+                        {% if book.available_copies > 0 %}Request / Reserve Book{% else %}Reserve Unavailable Book{% endif %}
+                    </button>
+                </form>
+            {% endif %}
+        </div>
+
+        <div class="card card-lms p-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-chat-left-quote me-2 text-primary"></i>Rate This Book</h5>
+            <form method="POST" novalidate>
+                {{ feedback_form.hidden_tag() }}
+                <div class="d-none">{{ feedback_form.book_id() }}</div>
+                <div class="mb-3">
+                    {{ feedback_form.rating.label(class="form-label fw-medium") }}
+                    {{ feedback_form.rating(class="form-select") }}
+                </div>
+                <div class="mb-3">
+                    {{ feedback_form.comments.label(class="form-label fw-medium") }}
+                    {{ feedback_form.comments(class="form-control", rows=3, placeholder="Share your thoughts on this book...") }}
+                    {% for err in feedback_form.comments.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+                </div>
+                {{ feedback_form.submit(class="btn btn-navy w-100") }}
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
