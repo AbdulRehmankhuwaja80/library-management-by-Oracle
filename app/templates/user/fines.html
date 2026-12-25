@@ -1,11 +1,18 @@
 {% extends "user/base_user.html" %}
-{% block title %}My Fines — Library Management System{% endblock %}
+{% block title %}My Fines — Library Management System<section class="card card-lms p-4 mt-4"><h2 class="h5">Your payment history</h2>
+{% for p in payments %}<div class="border-bottom py-3 d-flex flex-wrap justify-content-between gap-2"><div><strong>{{ p.book_title }}</strong><div class="small text-muted">{{ p.payment_date.strftime('%d %b %Y') }} · {{ p.payment_method }} · Receipt {{ p.payment_reference or p.payment_id }}</div></div><strong>{{ "%.2f"|format(p.amount) }}</strong></div>
+{% else %}<p class="text-muted mb-0">No payments recorded yet. Pay at the library desk; staff will record your receipt here.</p>{% endfor %}</section>
+{% endblock %}
 {% block content %}
 <div class="mb-4">
     <h2 class="fw-bold mb-1">Fines & Payment Status</h2>
     <p class="text-muted mb-0">View assessed overdue fines and payment status. Payments are recorded at the library desk by an administrator.</p>
 </div>
 
+<div class="alert alert-info">Overdue policy: {{ "%.2f"|format(daily_rate) }} per billable day, with {{ grace_days }} grace day(s). An estimate becomes an assessed fine when staff complete the return.</div>
+{% if estimates %}<section class="card card-lms p-4 mb-4"><h2 class="h5">Estimated charges on books still borrowed</h2>
+{% for item in estimates %}<div class="d-flex justify-content-between border-bottom py-2 gap-3"><span>{{ item.book_title }}</span><strong>{{ "%.2f"|format(item.estimated_amount) }} estimated</strong></div>{% endfor %}
+<a class="mt-3" href="{{ url_for('user.borrowings') }}">Arrange a return</a></section>{% endif %}
 <div class="row g-3 mb-4">
     <div class="col-md-4">
         <div class="card stat-card p-3">
@@ -72,4 +79,7 @@
     </div>
     {% endif %}
 </div>
+<section class="card card-lms p-4 mt-4"><h2 class="h5">Your payment history</h2>
+{% for p in payments %}<div class="border-bottom py-3 d-flex flex-wrap justify-content-between gap-2"><div><strong>{{ p.book_title }}</strong><div class="small text-muted">{{ p.payment_date.strftime('%d %b %Y') }} · {{ p.payment_method }} · Receipt {{ p.payment_reference or p.payment_id }}</div></div><strong>{{ "%.2f"|format(p.amount) }}</strong></div>
+{% else %}<p class="text-muted mb-0">No payments recorded yet. Pay at the library desk; staff will record your receipt here.</p>{% endfor %}</section>
 {% endblock %}

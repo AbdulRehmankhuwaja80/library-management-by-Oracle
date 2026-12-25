@@ -82,6 +82,16 @@ def main():
                     errors.append(f"Function {fn} status: {status}")
 
             # Check seed counts
+            cur.execute("SELECT COLUMN_NAME FROM USER_TAB_COLUMNS WHERE TABLE_NAME = 'RESERVATIONS'")
+            reservation_columns = {r[0] for r in cur.fetchall()}
+            for column in ('HELD_COPY_ID', 'READY_AT', 'HOLD_EXPIRES_AT', 'BORROW_ID'):
+                if column not in reservation_columns:
+                    errors.append(f'Missing RESERVATIONS.{column}; run database/08_usability_upgrade.sql.')
+            cur.execute("SELECT INDEX_NAME FROM USER_INDEXES WHERE INDEX_NAME = 'UQ_READY_RESERVATION_COPY'")
+            if not cur.fetchone():
+                errors.append('Missing unique ready-copy index; run database/08_usability_upgrade.sql.')
+
+            # Check seed counts
             cur.execute("SELECT COUNT(*) FROM BOOKS")
             books_count = cur.fetchone()[0]
             cur.execute("SELECT COUNT(*) FROM BOOK_COPIES")

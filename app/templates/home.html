@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Welcome · Central Library{% endblock %}
+{% block body %}
+<main id="main-content" class="welcome-page">
+    <header class="container py-4 d-flex justify-content-between align-items-center">
+        <a class="brand-link" href="{{ url_for('index') }}"><i class="bi bi-book-half" aria-hidden="true"></i> Central Library</a>
+        <span class="small welcome-muted">Discover. Borrow. Learn.</span>
+    </header>
+    <section class="container welcome-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}
+        <div class="alert alert-{{ category }}" role="status">{{ message }}</div>
+        {% endfor %}{% endwith %}
+        <p class="eyebrow">YOUR NEXT CHAPTER STARTS HERE</p>
+        <h1>A world of knowledge.<br><span>One place to begin.</span></h1>
+        <p class="welcome-intro">Find your next read, manage your books, and keep learning. <br class="d-none d-md-block">Choose how you’d like to enter your library.</p>
+        {% if session.get('role') %}
+        <a class="btn btn-light mb-4" href="{{ url_for('admin.dashboard' if session.role == 'admin' else 'user.dashboard') }}">Continue to my dashboard <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        {% endif %}
+        <div class="row g-3 access-options">
+            {% for icon, title, description, endpoint, label in [
+                ('person', 'Already a member?', 'Search the collection, track your loans, and see what’s ready to collect.', 'auth.login', 'Member Login'),
+                ('person-plus', 'New to the library?', 'Create your free member account and start exploring the collection.', 'auth.register', 'Create Account'),
+                ('shield-lock', 'Library staff', 'Manage circulation, prepare reservations, and help your members.', 'admin.login', 'Admin Login')
+            ] %}
+            <div class="col-md-4"><article class="access-card">
+                <span class="access-icon"><i class="bi bi-{{ icon }}" aria-hidden="true"></i></span>
+                <h2>{{ title }}</h2><p>{{ description }}</p>
+                <a href="{{ url_for(endpoint) }}" class="btn {{ 'btn-teal' if loop.first else 'btn-outline-dark' }} w-100">{{ label }} <i class="bi bi-arrow-right ms-2" aria-hidden="true"></i></a>
+            </article></div>
+            {% endfor %}
+        </div>
+        <div class="welcome-footer"><span><i class="bi bi-search me-2" aria-hidden="true"></i>Find your next read</span><span><i class="bi bi-bookmark-check me-2" aria-hidden="true"></i>Reserve a copy</span><span><i class="bi bi-calendar-check me-2" aria-hidden="true"></i>Stay on top of due dates</span></div>
+    </section>
+    <footer class="container pb-4 welcome-muted small">Central Library · Your community of readers</footer>
+</main>
+{% endblock %}

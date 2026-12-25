@@ -1,6 +1,9 @@
 """User-side routes covering all 6 mandatory user modules."""
 
 import math
+from urllib.parse import urlsplit
+from flask import jsonify
+from app.services import lookup_service, notification_service
 from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 from app.auth.decorators import user_login_required
 from app.services import (
@@ -21,13 +24,15 @@ user_bp = Blueprint("user", __name__, url_prefix="/user")
 def dashboard():
     uid = session["user_id"]
     stats = report_service.get_user_dashboard_stats(uid)
-    borrowings = borrowing_service.get_user_borrowings(uid)[:5]
-    reservations = reservation_service.get_user_reservations(uid)[:5]
+    borrowings = borrowing_service.get_user_borrowings(uid)
+    reservations = reservation_service.get_user_reservations(uid)
+    updates = notification_service.member_updates(uid, borrowings, reservations)
     return render_template(
         "user/dashboard.html",
         stats=stats,
-        recent_borrowings=borrowings,
-        recent_reservations=reservations,
+        recent_borrowings=borrowings[:5],
+        recent_reservations=reservations[:5],
+        updates=updates,
     )
 
 
@@ -72,11 +77,15 @@ def profile():
 @user_login_required
 def browse_books():
     category_id = request.args.get("category_id", type=int)
+    query = request.args.get("q", "").strip()
+    availability = request.args.get("availability", "").strip()
+    pub_year = request.args.get("pub_year", type=int)
     page = max(1, request.args.get("page", 1, type=int))
     per_page = current_app.config.get("BOOKS_PER_PAGE", 12)
 
     categories = book_service.get_categories()
     books, total = book_service.browse_books(
+        search=query, availability=availability, pub_year=pub_year,
         category_id=category_id,
         page=page,
         per_page=per_page,
@@ -85,6 +94,9 @@ def browse_books():
 
     return render_template(
         "user/browse_books.html",
+        query=query, availability=availability, pub_year=pub_year,
+        years=book_service.get_publication_years(),
+        active_book_ids={r["book_id"] for r in reservation_service.get_user_reservations(session["user_id"]) if r["reservation_status"] in ("Pending", "Approved", "Ready")},
         books=books,
         categories=categories,
         selected_category=category_id,
@@ -97,38 +109,8 @@ def browse_books():
 @user_bp.route("/search")
 @user_login_required
 def search_books():
-    query = request.args.get("q", "").strip()
-    category_id = request.args.get("category_id", type=int)
-    availability = request.args.get("availability", "").strip()
-    pub_year = request.args.get("pub_year", type=int)
-    page = max(1, request.args.get("page", 1, type=int))
-    per_page = current_app.config.get("BOOKS_PER_PAGE", 12)
-
-    categories = book_service.get_categories()
-    years = book_service.get_publication_years()
-    books, total = book_service.browse_books(
-        search=query,
-        category_id=category_id,
-        availability=availability,
-        pub_year=pub_year,
-        page=page,
-        per_page=per_page,
-    )
-    total_pages = max(1, math.ceil(total / per_page))
-
-    return render_template(
-        "user/search.html",
-        books=books,
-        categories=categories,
-        years=years,
-        query=query,
-        selected_category=category_id,
-        availability=availability,
-        pub_year=pub_year,
-        page=page,
-        total_pages=total_pages,
-        total=total,
-    )
+    """Keep old search links working with the unified catalogue."""
+    return browse_books()
 
 
 @user_bp.route("/books/<int:book_id>", methods=["GET", "POST"])
@@ -159,7 +141,7 @@ def book_detail(book_id):
 
     user_reservations = reservation_service.get_user_reservations(uid)
     active_reservation = next(
-        (r for r in user_reservations if r["book_id"] == book_id and r["reservation_status"] in ("Pending", "Approved")),
+        (r for r in user_reservations if r["book_id"] == book_id and r["reservation_status"] in ("Pending", "Approved", "Ready")),
         None,
     )
 
@@ -177,10 +159,7 @@ def reservations():
     uid = session["user_id"]
     status_filter = request.args.get("status", "").strip()
     form = ReservationForm()
-    all_books, _ = book_service.browse_books(page=1, per_page=500)
-    form.book_id.choices = [
-        (b["book_id"], f"{b['title']} ({b['available_copies']} available)") for b in all_books
-    ]
+    form.book_id.choices = lookup_service.choices("books", request.form.get("book_id", type=int))
 
     if request.method == "POST":
         # Support both quick reserve POST from book detail/catalogue and full ReservationForm
@@ -192,6 +171,9 @@ def reservations():
             except ValueError as exc:
                 flash(str(exc), "danger")
             next_url = request.form.get("next") or url_for("user.reservations")
+            target = urlsplit(next_url)
+            if target.scheme or target.netloc or not next_url.startswith("/") or next_url.startswith("//") or "\\" in next_url:
+                next_url = url_for("user.reservations")
             return redirect(next_url)
 
         if form.validate_on_submit():
@@ -257,6 +239,9 @@ def fines():
         "user/fines.html",
         summary=summary,
         fines=fine_list,
+        estimates=fine_service.get_user_estimates(uid),
+        payments=fine_service.get_user_payments(uid),
+        daily_rate=current_app.config["FINE_PER_DAY"], grace_days=current_app.config["FINE_GRACE_DAYS"],
     )
 
 
@@ -265,8 +250,7 @@ def fines():
 def feedback():
     uid = session["user_id"]
     form = FeedbackForm()
-    all_books, _ = book_service.browse_books(page=1, per_page=500)
-    form.book_id.choices = [(b["book_id"], b["title"]) for b in all_books]
+    form.book_id.choices = lookup_service.choices("books", request.form.get("book_id", type=int))
 
     if form.validate_on_submit():
         try:
@@ -293,3 +277,15 @@ def delete_feedback(feedback_id):
     except ValueError as exc:
         flash(str(exc), "danger")
     return redirect(url_for("user.feedback"))
+
+
+@user_bp.route("/lookup/books")
+@user_login_required
+def lookup_books():
+    return jsonify(lookup_service.lookup("books", request.args.get("q", ""), request.args.get("page", 1, type=int)))
+
+
+@user_bp.route("/notifications")
+@user_login_required
+def notifications():
+    return render_template("user/notifications.html", updates=notification_service.member_updates(session["user_id"]))

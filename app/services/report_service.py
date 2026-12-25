@@ -17,7 +17,7 @@ def get_user_dashboard_stats(user_id):
         "pending_reservations": fetch_scalar(
             """
             SELECT COUNT(*) FROM RESERVATIONS
-            WHERE USER_ID = :user_id AND RESERVATION_STATUS IN ('Pending', 'Approved')
+            WHERE USER_ID = :user_id AND RESERVATION_STATUS IN ('Pending', 'Approved', 'Ready')
             """,
             {"user_id": int(user_id)},
         ),
@@ -48,7 +48,7 @@ def get_admin_dashboard_stats():
         "pending_reservations": fetch_scalar("SELECT COUNT(*) FROM RESERVATIONS WHERE RESERVATION_STATUS = 'Pending'"),
         "overdue_transactions": fetch_scalar("SELECT COUNT(*) FROM VW_OVERDUE_BORROWS"),
         "outstanding_fines": float(
-            fetch_scalar("SELECT NVL(SUM(AMOUNT), 0) FROM FINES WHERE FINE_STATUS = 'Unpaid'", default=0)
+            fetch_scalar("SELECT NVL(SUM(UNPAID_AMOUNT), 0) FROM VW_FINE_SUMMARY", default=0)
         ),
     }
 
@@ -214,16 +214,19 @@ def generate_report(report_type, start_date=None, end_date=None):
         )
     elif report_type == "fine_collection":
         title = "Fine Collection Report"
-        columns = ["FINE_ID", "USER_NAME", "BOOK_TITLE", "AMOUNT", "FINE_STATUS", "REASON", "ASSESSED_AT", "PAID_AT"]
+        columns = ["FINE_ID", "USER_NAME", "BOOK_TITLE", "AMOUNT", "PAID_TOTAL", "REMAINING_AMOUNT", "FINE_STATUS", "REASON", "ASSESSED_AT", "PAID_AT"]
         rows = fetch_all(
             f"""
             SELECT f.FINE_ID, u.FULL_NAME AS USER_NAME, b.TITLE AS BOOK_TITLE,
-                   f.AMOUNT, f.FINE_STATUS, f.REASON, f.ASSESSED_AT, f.PAID_AT
+                   f.AMOUNT, NVL(pay.PAID_TOTAL, 0) AS PAID_TOTAL,
+                   CASE WHEN f.FINE_STATUS = 'Waived' THEN 0 ELSE GREATEST(f.AMOUNT - NVL(pay.PAID_TOTAL, 0), 0) END AS REMAINING_AMOUNT,
+                   f.FINE_STATUS, f.REASON, f.ASSESSED_AT, f.PAID_AT
             FROM FINES f
             INNER JOIN BORROW_RECORDS br ON f.BORROW_ID = br.BORROW_ID
             INNER JOIN USERS u ON br.USER_ID = u.USER_ID
             INNER JOIN BOOK_COPIES bc ON br.COPY_ID = bc.COPY_ID
             INNER JOIN BOOKS b ON bc.BOOK_ID = b.BOOK_ID
+            LEFT JOIN (SELECT FINE_ID, SUM(AMOUNT) AS PAID_TOTAL FROM PAYMENTS GROUP BY FINE_ID) pay ON pay.FINE_ID = f.FINE_ID
             WHERE 1 = 1 {date_filter_fine}
             ORDER BY f.ASSESSED_AT DESC
             """,

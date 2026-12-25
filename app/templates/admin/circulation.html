@@ -6,33 +6,39 @@
     <div class="col-lg-4">
         <div class="card card-lms p-4">
             <h5 class="fw-bold mb-1"><i class="bi bi-journal-plus me-2 text-teal"></i>Issue Book Copy</h5>
-            <p class="small text-muted mb-3">Executes Oracle PL/SQL procedure <code>PROC_ISSUE_BOOK</code>.</p>
+            <p class="small text-muted mb-3">1. Find a member. 2. Scan or find a copy. 3. Confirm the due date and issue. Matching reservations are linked automatically.</p>
             {% if available_count == 0 %}
                 <div class="alert alert-warning small">No physical copies are currently available for issuance.</div>
             {% endif %}
             <form method="POST" novalidate>
                 {{ form.hidden_tag() }}
-                <div class="mb-3">
+                <div class="mb-3" data-picker="{{ url_for('admin.lookup', kind='users') }}">
+                    <label for="users-search" class="form-label">Find member</label>
+                    <input id="users-search" type="search" class="form-control mb-2" placeholder="Name, email, or member number" data-picker-search autocomplete="off">
+                    <button type="button" class="btn btn-link btn-sm" data-picker-more hidden>Load more results</button>
+                    <span class="small d-block text-muted" data-picker-status role="status" aria-live="polite"></span>
                     {{ form.user_id.label(class="form-label fw-medium") }}
-                    {{ form.user_id(class="form-select") }}
+                    {{ form.user_id(class="form-select", **{'data-picker-select': ''}) }}
                 </div>
-                <div class="mb-3">
+                <div class="mb-3" data-picker="{{ url_for('admin.lookup', kind='copies') }}">
+                    <label for="copies-search" class="form-label">Find or scan copy</label>
+                    <input id="copies-search" type="search" class="form-control mb-2" placeholder="Scan accession number, title, or ISBN" data-picker-search autocomplete="off">
+                    <button type="button" class="btn btn-link btn-sm" data-picker-more hidden>Load more results</button>
+                    <span class="small d-block text-muted" data-picker-status role="status" aria-live="polite"></span>
                     {{ form.copy_id.label(class="form-label fw-medium") }}
-                    {{ form.copy_id(class="form-select") }}
+                    {{ form.copy_id(class="form-select", **{'data-picker-select': ''}) }}
                 </div>
                 <div class="mb-3">
                     {{ form.due_date.label(class="form-label fw-medium") }}
                     {{ form.due_date(class="form-control", type="date") }}
                 </div>
-                <div class="mb-3">
-                    {{ form.reservation_id.label(class="form-label fw-medium") }}
-                    {{ form.reservation_id(class="form-control", placeholder="Leave blank if walk-in issue") }}
-                </div>
+                {{ form.reservation_id(type="hidden") }}
                 <div class="mb-3">
                     {{ form.notes.label(class="form-label fw-medium") }}
                     {{ form.notes(class="form-control") }}
                 </div>
-                {{ form.submit(class="btn btn-teal w-100", disabled=(available_count == 0)) }}
+                {{ form.submit(class="btn btn-teal w-100") }}
+                {% for field in form %}{% for err in field.errors %}<p class="small text-danger">{{ field.label.text }}: {{ err }}</p>{% endfor %}{% endfor %}
             </form>
         </div>
     </div>
@@ -42,7 +48,7 @@
             <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
                 <div>
                     <h5 class="fw-bold mb-0"><i class="bi bi-arrow-return-left me-2 text-primary"></i>Active Borrowings & Returns</h5>
-                    <div class="small text-muted">Returns invoke <code>PROC_RETURN_BOOK</code> and <code>FN_CALCULATE_FINE</code>.</div>
+                    <div class="small text-muted">Scan an accession number below, confirm the condition, then complete the return.</div>
                 </div>
                 <form method="GET" class="d-flex gap-2">
                     <input type="text" name="q" value="{{ search }}" class="form-control form-control-sm" placeholder="Search member, book, accession...">
@@ -93,8 +99,8 @@
                                       class="d-inline-flex gap-1 align-items-center"
                                       data-confirm="Confirm return of '{{ b.book_title }}' ({{ b.accession_number }})?">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <select name="condition_status" class="form-select form-select-sm" style="width:auto;">
-                                        <option value="">Good</option>
+                                    <select name="condition_status" aria-label="Condition of {{ b.book_title }} on return" class="form-select form-select-sm" style="width:auto;">
+                                        <option value="Good">Good</option>
                                         <option value="Fair">Fair</option>
                                         <option value="Damaged">Damaged</option>
                                         <option value="Lost">Lost</option>

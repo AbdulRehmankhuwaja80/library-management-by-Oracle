@@ -1,7 +1,23 @@
 """Role-based authentication and authorization decorators."""
 
 from functools import wraps
-from flask import session, redirect, url_for, flash, abort
+from flask import session, redirect, url_for, flash, abort, request
+
+
+ASSISTANT_ENDPOINTS = {
+    "admin.dashboard", "admin.circulation", "admin.return_book", "admin.reservations",
+    "admin.approve_reservation", "admin.reject_reservation", "admin.cancel_reservation",
+    "admin.fines", "admin.pay_fine", "admin.lookup",
+}
+
+
+def staff_can(endpoint):
+    role = session.get("admin_role")
+    if role == "SuperAdmin":
+        return True
+    if role == "Librarian":
+        return endpoint != "admin.audit_logs"
+    return role == "Assistant" and endpoint in ASSISTANT_ENDPOINTS
 
 
 def user_login_required(view_func):
@@ -27,5 +43,7 @@ def admin_login_required(view_func):
         if session.get("role") != "admin" or not session.get("admin_id"):
             flash("Administrator authentication required.", "warning")
             return redirect(url_for("admin.login"))
+        if not staff_can(request.endpoint):
+            abort(403)
         return view_func(*args, **kwargs)
     return wrapped

@@ -1,6 +1,9 @@
 """Administrative routes covering all 6 mandatory admin modules."""
 
 from datetime import date, datetime, timedelta
+from flask import jsonify, abort
+from app.services import lookup_service
+from app.database import fetch_one, extract_oracle_error
 from flask import (
     Blueprint,
     Response,
@@ -23,7 +26,7 @@ from app.admin.forms import (
     FinePaymentForm,
     IssueBookForm,
 )
-from app.auth.decorators import admin_login_required
+from app.auth.decorators import admin_login_required, staff_can
 from app.services import (
     book_service,
     borrowing_service,
@@ -64,7 +67,7 @@ def login():
 def logout():
     session.clear()
     flash("Administrator signed out.", "info")
-    return redirect(url_for("admin.login"))
+    return redirect(url_for("index"))
 
 
 # ----------------------------
@@ -76,8 +79,8 @@ def dashboard():
     stats = report_service.get_admin_dashboard_stats()
     charts = report_service.get_dashboard_charts()
     recent_borrows = borrowing_service.get_recent_borrows(limit=8)
-    recent_users = report_service.get_recent_user_registrations(limit=6)
-    recent_logs = report_service.get_audit_logs(limit=8)
+    recent_users = report_service.get_recent_user_registrations(limit=6) if staff_can('admin.users') else []
+    recent_logs = report_service.get_audit_logs(limit=8) if staff_can('admin.audit_logs') else []
     return render_template(
         "admin/dashboard.html",
         stats=stats,
@@ -176,10 +179,12 @@ def toggle_user_status(user_id):
 def books():
     search = request.args.get("q", "").strip()
     category_id = request.args.get("category_id", type=int)
-    book_list, total = book_service.browse_books(search=search, category_id=category_id, page=1, per_page=500)
+    page = max(1, request.args.get("page", 1, type=int))
+    book_list, total = book_service.browse_books(search=search, category_id=category_id, page=page, per_page=20)
     categories = book_service.get_categories()
     return render_template(
         "admin/books.html",
+        page=page, total_pages=max(1, (total + 19) // 20),
         books=book_list,
         total=total,
         categories=categories,
@@ -289,7 +294,7 @@ def categories():
                 flash("Category created.", "success")
             return redirect(url_for("admin.categories"))
         except Exception as exc:
-            flash(str(exc), "danger")
+            flash(extract_oracle_error(exc), "danger")
 
     cat_list = book_service.get_categories()
     return render_template("admin/categories.html", categories=cat_list, form=form)
@@ -321,7 +326,7 @@ def authors():
                 flash("Author created.", "success")
             return redirect(url_for("admin.authors"))
         except Exception as exc:
-            flash(str(exc), "danger")
+            flash(extract_oracle_error(exc), "danger")
 
     author_list = book_service.get_authors()
     return render_template("admin/authors.html", authors=author_list, form=form)
@@ -349,8 +354,8 @@ def inventory():
     search = request.args.get("q", "").strip()
 
     form = BookCopyForm()
-    all_books, _ = book_service.browse_books(page=1, per_page=500)
-    form.book_id.choices = [(b["book_id"], f"{b['title']} ({b['isbn']})") for b in all_books]
+    form.book_id.choices = lookup_service.choices("books", request.form.get("book_id", type=int) or book_id)
+    all_books = [{"book_id": value, "title": label} for value, label in form.book_id.choices if value]
     if book_id and request.method == "GET":
         form.book_id.data = book_id
 
@@ -399,13 +404,18 @@ def update_copy(copy_id):
 @admin_login_required
 def circulation():
     form = IssueBookForm()
-    active_users = user_service.get_active_users()
-    available_copies = book_service.get_available_copies()
-    form.user_id.choices = [(u["user_id"], f"{u['full_name']} ({u['email']})") for u in active_users]
-    form.copy_id.choices = [
-        (c["copy_id"], f"[{c['accession_number']}] {c['book_title']} ({c['condition_status']})")
-        for c in available_copies
-    ]
+    member_id = request.form.get("user_id", type=int) or request.args.get("user_id", type=int)
+    res_id = request.form.get("reservation_id", type=int) or request.args.get("reservation_id", type=int)
+    held = fetch_one("SELECT HELD_COPY_ID, USER_ID FROM RESERVATIONS WHERE RESERVATION_ID = :rid AND RESERVATION_STATUS = 'Ready'", {"rid": res_id}) if res_id else None
+    if held and not member_id:
+        member_id = held["user_id"]
+    selected_copy = request.form.get("copy_id", type=int) or (held["held_copy_id"] if held else None)
+    form.user_id.choices = lookup_service.choices("users", member_id)
+    form.copy_id.choices = lookup_service.choices("copies", selected_copy, member_id)
+    if request.method == "GET":
+        form.user_id.data = member_id
+        form.copy_id.data = selected_copy
+    available_copies = form.copy_id.choices
 
     if request.method == "GET":
         prefill_user = request.args.get("user_id", type=int)
@@ -433,18 +443,16 @@ def circulation():
             flash(str(exc), "danger")
 
     search = request.args.get("q", "").strip()
-    active_borrows = borrowing_service.get_active_borrows(search=search)
     daily_rate = current_app.config.get("FINE_PER_DAY", 10)
     grace_days = current_app.config.get("FINE_GRACE_DAYS", 0)
-    for b in active_borrows:
-        b["estimated_fine"] = fine_service.calculate_fine_preview(b["due_date"], daily_rate, grace_days)
+    active_borrows = borrowing_service.get_active_borrows(search=search, daily_rate=daily_rate, grace_days=grace_days)
 
     return render_template(
         "admin/circulation.html",
         form=form,
         active_borrows=active_borrows,
         search=search,
-        available_count=len(available_copies),
+        available_count=max(0, len(available_copies) - 1),
     )
 
 
@@ -489,8 +497,8 @@ def reservations():
 @admin_login_required
 def approve_reservation(reservation_id):
     try:
-        reservation_service.approve_reservation(reservation_id, session["admin_id"])
-        flash("Reservation approved. You may now issue an available copy.", "success")
+        status = reservation_service.approve_reservation(reservation_id, session["admin_id"])
+        flash("Copy held for 3 days. The member can now collect it." if status == "Ready" else "Request approved. No copy is available yet; prepare it when stock returns.", "success")
     except ValueError as exc:
         flash(str(exc), "danger")
     return redirect(request.referrer or url_for("admin.reservations"))
@@ -629,6 +637,8 @@ def export_report():
     start_date = _parse_date(request.args.get("start_date", "").strip())
     end_date = _parse_date(request.args.get("end_date", "").strip())
 
+    if report_type not in {key for key, _ in REPORT_OPTIONS}:
+        abort(400)
     report_data = report_service.generate_report(report_type, start_date=start_date, end_date=end_date)
     csv_content = report_service.export_report_csv(report_data)
 
@@ -651,3 +661,11 @@ def audit_logs():
         action_filter=action,
         entity_filter=entity_type,
     )
+
+
+@admin_bp.route("/lookup/<kind>")
+@admin_login_required
+def lookup(kind):
+    if kind not in ("books", "users", "copies"):
+        abort(404)
+    return jsonify(lookup_service.lookup(kind, request.args.get("q", ""), request.args.get("page", 1, type=int), user_id=request.args.get("user_id", type=int)))

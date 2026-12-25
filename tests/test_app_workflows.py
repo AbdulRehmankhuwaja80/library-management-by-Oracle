@@ -3,6 +3,7 @@
 from datetime import date, timedelta
 import oracledb
 from app.database import get_db_connection
+from app.services import fine_service
 
 
 def test_user_and_admin_auth_and_rbac(client, test_admin, unique_suffix):
@@ -251,9 +252,20 @@ def test_full_library_lifecycle_via_http(client, test_admin, unique_suffix):
         )
         assert b"exceeds remaining balance" in r_over.data
 
+        r_partial = client.post(
+            f"/admin/fines/{fine_id}/pay",
+            data={"amount": "10.00", "payment_method": "Cash", "payment_reference": "PARTIAL-01"},
+            follow_redirects=True,
+        )
+        assert b"Payment recorded successfully" in r_partial.data
+        with client.application.app_context():
+            summary = fine_service.get_user_fine_summary(user_id)
+            assert float(summary['unpaid_amount']) == 20.0
+            assert float(summary['paid_amount']) == 10.0
+
         r_pay = client.post(
             f"/admin/fines/{fine_id}/pay",
-            data={"amount": "30.00", "payment_method": "Cash", "payment_reference": "RCPT-01"},
+            data={"amount": "20.00", "payment_method": "Cash", "payment_reference": "RCPT-01"},
             follow_redirects=True,
         )
         assert b"Payment recorded successfully" in r_pay.data

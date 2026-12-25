@@ -56,7 +56,6 @@ def login():
 
 @auth_bp.route("/logout")
 def logout():
-    was_admin = session.get("role") == "admin"
     session.clear()
     flash("You have been signed out successfully.", "info")
-    return redirect(url_for("admin.login" if was_admin else "auth.login"))
+    return redirect(url_for("index"))

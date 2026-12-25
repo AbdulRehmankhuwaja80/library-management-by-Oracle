@@ -1,91 +1,30 @@
 {% extends "user/base_user.html" %}
-{% block title %}My Reservations — Library Management System{% endblock %}
+{% block title %}My requests · Central Library{% endblock %}
 {% block content %}
-<div class="mb-4">
-    <h2 class="fw-bold mb-1">Book Reservations & Borrowing Requests</h2>
-    <p class="text-muted mb-0">Submit new requests, monitor approval status, or cancel pending reservations.</p>
+<div class="d-flex flex-wrap justify-content-between gap-3 mb-4"><div><h1 class="h2 fw-bold">My reservations</h1><p class="text-muted">Follow your request from the first click to the last page.</p></div><a class="btn btn-teal align-self-start" href="{{ url_for('user.browse_books') }}">Find another book</a></div>
+<div class="alert alert-info">When your request is <strong>Ready to collect</strong>, a physical copy is held for you for <strong>3 days</strong>. Visit the library desk before the deadline. Approval alone means you’re waiting for a copy.</div>
+<nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Filter requests"><a class="btn btn-sm {{ 'btn-navy' if not status_filter else 'btn-outline-secondary' }}" href="{{ url_for('user.reservations') }}">All</a>{% for st in ['Pending','Approved','Ready','Fulfilled','Expired','Rejected','Cancelled'] %}<a class="btn btn-sm {{ 'btn-navy' if status_filter == st else 'btn-outline-secondary' }}" href="{{ url_for('user.reservations', status=st) }}">{{ 'Ready to collect' if st == 'Ready' else st }}</a>{% endfor %}</nav>
+<div class="row g-3 mb-4">
+{% for r in reservations %}
+<div class="col-lg-6"><article class="card card-lms p-3 p-md-4 h-100">
+<div class="d-flex justify-content-between gap-3 mb-3"><div><h2 class="h5 fw-bold"><a href="{{ url_for('user.book_detail', book_id=r.book_id) }}" class="text-dark">{{ r.book_title }}</a></h2><span class="small text-muted">Requested {{ r.reservation_date.strftime('%d %b %Y') }} · #{{ r.reservation_id }}</span></div><span class="badge align-self-start {{ 'badge-soft-success' if r.reservation_status == 'Ready' else 'badge-soft-info' }}">{{ 'Returned' if r.return_date else 'Ready to collect' if r.reservation_status == 'Ready' else 'Borrowed' if r.reservation_status == 'Fulfilled' and r.borrow_id else r.reservation_status }}</span></div>
+{% if r.reservation_status in ['Pending','Approved','Ready'] or (r.reservation_status == 'Fulfilled' and r.borrow_id) %}
+{% set stage = 4 if r.return_date else 3 if r.reservation_status == 'Fulfilled' else 2 if r.reservation_status == 'Ready' else 1 if r.reservation_status == 'Approved' else 0 %}
+<ol class="request-progress" aria-label="Reservation progress">{% for label in ['Requested','Approved','Ready','Borrowed','Returned'] %}<li class="{{ 'complete' if loop.index0 <= stage }}" {% if loop.index0 == stage %}aria-current="step"{% endif %}><span>{{ loop.index }}</span>{{ label }}</li>{% endfor %}</ol>
+{% endif %}
+<div class="request-next mt-3">
+{% if r.reservation_status == 'Ready' %}<strong>Your next step: collect your book</strong><p class="small mb-0">Copy {{ r.held_accession }} is held until <strong>{{ r.hold_expires_at.strftime('%d %b %Y at %H:%M') }}</strong>. Bring your member details to the library desk.</p>
+{% elif r.reservation_status == 'Pending' %}<strong>We’re reviewing your request</strong><p class="small mb-0">Waiting-list position: {{ r.queue_position }}. Check here for an update before visiting.</p>
+{% elif r.reservation_status == 'Approved' %}<strong>Approved · waiting for a copy</strong><p class="small mb-0">Waiting-list position: {{ r.queue_position }}. Staff will mark this ready once a copy is held for you.</p>
+{% elif r.return_date %}<strong>Return completed</strong><p class="small mb-0">Received {{ r.return_date.strftime('%d %b %Y') }}. <a href="{{ url_for('user.fines') }}">Check any fine details</a>.</p>
+{% elif r.reservation_status == 'Fulfilled' and not r.borrow_id %}<strong>Request fulfilled</strong><p class="small mb-0">This older request has no linked loan. <a href="{{ url_for('user.borrowings') }}">View your borrowing history</a>.</p>
+{% elif r.reservation_status == 'Fulfilled' %}<strong>Enjoy your book</strong><p class="small mb-0">{% if r.due_date %}Due {{ r.due_date.strftime('%d %b %Y') }}.{% endif %} <a href="{{ url_for('user.borrowings') }}">View loan or request return</a>.</p>
+{% elif r.reservation_status == 'Expired' %}<strong>Collection window ended</strong><p class="small mb-0">Your copy was released. You can request this title again from the catalogue.</p>
+{% else %}<strong>{{ r.reservation_status }}</strong><p class="small mb-0">{{ r.notes or 'You can explore other books or make a new request.' }}</p>{% endif %}
 </div>
-
-<div class="row g-4">
-    <div class="col-lg-4">
-        <div class="card card-lms p-4">
-            <h5 class="fw-bold mb-3"><i class="bi bi-plus-circle me-2 text-teal"></i>New Reservation Request</h5>
-            <form method="POST" novalidate>
-                {{ form.hidden_tag() }}
-                <div class="mb-3">
-                    {{ form.book_id.label(class="form-label fw-medium") }}
-                    {{ form.book_id(class="form-select") }}
-                </div>
-                <div class="mb-3">
-                    {{ form.notes.label(class="form-label fw-medium") }}
-                    {{ form.notes(class="form-control", rows=3, placeholder="Optional note for the librarian...") }}
-                </div>
-                {{ form.submit(class="btn btn-teal w-100") }}
-            </form>
-        </div>
-    </div>
-
-    <div class="col-lg-8">
-        <div class="card card-lms p-4">
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-                <h5 class="fw-bold mb-0">My Reservation History</h5>
-                <div class="btn-group btn-group-sm">
-                    <a href="{{ url_for('user.reservations') }}" class="btn {% if not status_filter %}btn-navy{% else %}btn-outline-secondary{% endif %}">All</a>
-                    {% for st in ['Pending', 'Approved', 'Fulfilled', 'Rejected', 'Cancelled'] %}
-                    <a href="{{ url_for('user.reservations', status=st) }}" class="btn {% if status_filter == st %}btn-navy{% else %}btn-outline-secondary{% endif %}">{{ st }}</a>
-                    {% endfor %}
-                </div>
-            </div>
-
-            {% if reservations %}
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead>
-                        <tr>
-                            <th>Book</th>
-                            <th>Request Date</th>
-                            <th>Status</th>
-                            <th>Reviewed By</th>
-                            <th class="text-end">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for r in reservations %}
-                        <tr>
-                            <td>
-                                <a href="{{ url_for('user.book_detail', book_id=r.book_id) }}" class="fw-semibold text-decoration-none">{{ r.book_title }}</a>
-                                <div class="small text-muted">{{ r.authors }}</div>
-                            </td>
-                            <td>{{ r.reservation_date.strftime('%Y-%m-%d %H:%M') if r.reservation_date else '-' }}</td>
-                            <td>
-                                <span class="badge {% if r.reservation_status == 'Approved' %}badge-soft-success{% elif r.reservation_status == 'Pending' %}badge-soft-warning{% elif r.reservation_status == 'Fulfilled' %}badge-soft-info{% elif r.reservation_status == 'Rejected' %}badge-soft-danger{% else %}badge-soft-secondary{% endif %}">
-                                    {{ r.reservation_status }}
-                                </span>
-                            </td>
-                            <td>{{ r.approved_by_name or '-' }}</td>
-                            <td class="text-end">
-                                {% if r.reservation_status == 'Pending' %}
-                                <form method="POST" action="{{ url_for('user.cancel_reservation', reservation_id=r.reservation_id) }}"
-                                      data-confirm="Cancel this pending reservation?">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button>
-                                </form>
-                                {% else %}
-                                    <span class="text-muted small">—</span>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% else %}
-            <div class="text-center text-muted py-4">
-                <i class="bi bi-bookmark display-5 d-block mb-2"></i>
-                No reservations match the selected filter.
-            </div>
-            {% endif %}
-        </div>
-    </div>
+{% if r.reservation_status in ['Pending','Approved','Ready'] %}<form class="mt-3" method="POST" action="{{ url_for('user.cancel_reservation', reservation_id=r.reservation_id) }}" data-confirm="Cancel this request and release any held copy?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Cancel request</button></form>{% endif %}
+</article></div>
+{% else %}<div class="col-12"><div class="card card-lms p-5 text-center"><h2 class="h4">No requests here yet</h2><p class="text-muted">Find something you’d love to read and request a copy.</p><a href="{{ url_for('user.browse_books') }}">Explore the collection</a></div></div>{% endfor %}
 </div>
+<details class="card card-lms p-4"><summary class="fw-semibold">Request a book by title or ISBN</summary><form method="POST" class="mt-3">{{ form.hidden_tag() }}{% include "shared/book_picker.html" %}{{ form.notes.label(class="form-label") }}{{ form.notes(class="form-control mb-3", rows=2) }}{% for err in form.notes.errors %}<p class="text-danger">{{ err }}</p>{% endfor %}{{ form.submit(class="btn btn-teal") }}</form></details>
 {% endblock %}

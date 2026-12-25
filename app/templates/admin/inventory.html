@@ -8,10 +8,7 @@
             <h5 class="fw-bold mb-3"><i class="bi bi-plus-square me-2 text-teal"></i>Register Physical Copy</h5>
             <form method="POST" novalidate>
                 {{ form.hidden_tag() }}
-                <div class="mb-3">
-                    {{ form.book_id.label(class="form-label fw-medium") }}
-                    {{ form.book_id(class="form-select") }}
-                </div>
+                {% include "shared/book_picker.html" %}
                 <div class="mb-3">
                     {{ form.accession_number.label(class="form-label fw-medium") }}
                     {{ form.accession_number(class="form-control", placeholder="e.g., ACC-2026-01") }}
@@ -46,7 +43,7 @@
                     <label class="form-label small fw-medium">Status</label>
                     <select name="status" class="form-select form-select-sm">
                         <option value="">All</option>
-                        {% for st in ['Available', 'Borrowed', 'Damaged', 'Lost'] %}
+                        {% for st in ['Available', 'Reserved', 'Borrowed', 'Damaged', 'Lost'] %}
                         <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
                         {% endfor %}
                     </select>

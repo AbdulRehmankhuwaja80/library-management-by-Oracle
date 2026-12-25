@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Member Sign In — Library Management System{% endblock %}
 {% block body %}
-<div class="auth-hero">
+<a class="auth-home" href="{{ url_for('index') }}"><i class="bi bi-arrow-left me-2" aria-hidden="true"></i>Library home</a>
+<div class="auth-hero" id="main-content">
     <div class="card auth-card p-4 p-md-5">
         <div class="text-center mb-4">
             <div class="stat-icon bg-primary bg-opacity-10 text-primary mx-auto mb-2">

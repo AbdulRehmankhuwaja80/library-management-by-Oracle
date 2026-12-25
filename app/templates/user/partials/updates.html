@@ -1,0 +1,10 @@
+<div class="row g-3 mb-4" aria-label="Library updates">
+{% for update in updates %}
+<div class="col-md-6"><a class="update-card border-{{ update.tone }}" href="{{ url_for(update.endpoint) }}">
+    <span class="fw-bold d-block">{{ update.title }} <i class="bi bi-arrow-right float-end" aria-hidden="true"></i></span>
+    <span class="small text-body-secondary">{{ update.message }}</span>
+</a></div>
+{% else %}
+<div class="col-12"><div class="card card-lms p-4"><strong>You’re all caught up.</strong><span class="text-muted">Collection notices and due-date reminders appear here.</span></div></div>
+{% endfor %}
+</div>

@@ -17,6 +17,8 @@ class TestConfig(Config):
 
 @pytest.fixture(scope="session")
 def app():
+    if not (Config.ORACLE_USER and Config.ORACLE_PASSWORD and Config.ORACLE_DSN):
+        pytest.skip('Oracle integration requires ORACLE_USER, ORACLE_PASSWORD, and ORACLE_DSN in .env.')
     application = create_app(TestConfig)
     yield application
     close_pool()

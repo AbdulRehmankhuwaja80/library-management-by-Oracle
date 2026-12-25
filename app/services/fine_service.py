@@ -1,6 +1,7 @@
 """Fine assessment, calculation, payment recording, and waiver service."""
 
 import oracledb
+from flask import current_app
 from app.database import fetch_all, fetch_one, fetch_scalar, get_db_connection, extract_oracle_error
 
 
@@ -21,6 +22,24 @@ def get_user_fine_summary(user_id):
     )
 
 
+def get_user_estimates(user_id):
+    return fetch_all("""SELECT b.TITLE AS BOOK_TITLE, br.DUE_DATE,
+        FN_CALCULATE_FINE(br.DUE_DATE, TRUNC(SYSDATE), :rate, :grace) AS ESTIMATED_AMOUNT
+        FROM BORROW_RECORDS br JOIN BOOK_COPIES bc ON bc.COPY_ID = br.COPY_ID
+        JOIN BOOKS b ON b.BOOK_ID = bc.BOOK_ID
+        WHERE br.USER_ID = :uid AND br.RETURN_DATE IS NULL AND br.DUE_DATE < TRUNC(SYSDATE)
+        ORDER BY br.DUE_DATE""", dict(uid=int(user_id), rate=current_app.config['FINE_PER_DAY'], grace=current_app.config['FINE_GRACE_DAYS']))
+
+
+def get_user_payments(user_id):
+    return fetch_all("""SELECT p.PAYMENT_ID, p.AMOUNT, p.PAYMENT_DATE, p.PAYMENT_METHOD,
+        p.PAYMENT_REFERENCE, b.TITLE AS BOOK_TITLE
+        FROM PAYMENTS p JOIN FINES f ON f.FINE_ID = p.FINE_ID
+        JOIN BORROW_RECORDS br ON br.BORROW_ID = f.BORROW_ID
+        JOIN BOOK_COPIES bc ON bc.COPY_ID = br.COPY_ID JOIN BOOKS b ON b.BOOK_ID = bc.BOOK_ID
+        WHERE br.USER_ID = :uid ORDER BY p.PAYMENT_DATE DESC""", {'uid': int(user_id)})
+
+
 def get_user_fines(user_id):
     return fetch_all(
         """
@@ -29,7 +48,7 @@ def get_user_fines(user_id):
                b.TITLE AS BOOK_TITLE, bc.ACCESSION_NUMBER,
                br.ISSUE_DATE, br.DUE_DATE, br.RETURN_DATE,
                NVL(pay.PAID_TOTAL, 0) AS PAID_TOTAL,
-               (f.AMOUNT - NVL(pay.PAID_TOTAL, 0)) AS REMAINING_AMOUNT
+               CASE WHEN f.FINE_STATUS = 'Waived' THEN 0 ELSE GREATEST(f.AMOUNT - NVL(pay.PAID_TOTAL, 0), 0) END AS REMAINING_AMOUNT
         FROM FINES f
         INNER JOIN BORROW_RECORDS br ON f.BORROW_ID = br.BORROW_ID
         INNER JOIN BOOK_COPIES bc ON br.COPY_ID = bc.COPY_ID
@@ -64,7 +83,7 @@ def get_all_fines(status="", search=""):
                u.USER_ID, u.FULL_NAME AS USER_NAME, u.EMAIL AS USER_EMAIL,
                b.TITLE AS BOOK_TITLE, bc.ACCESSION_NUMBER,
                NVL(pay.PAID_TOTAL, 0) AS PAID_TOTAL,
-               (f.AMOUNT - NVL(pay.PAID_TOTAL, 0)) AS REMAINING_AMOUNT
+               CASE WHEN f.FINE_STATUS = 'Waived' THEN 0 ELSE GREATEST(f.AMOUNT - NVL(pay.PAID_TOTAL, 0), 0) END AS REMAINING_AMOUNT
         FROM FINES f
         INNER JOIN BORROW_RECORDS br ON f.BORROW_ID = br.BORROW_ID
         INNER JOIN USERS u ON br.USER_ID = u.USER_ID
@@ -120,7 +139,7 @@ def record_payment(fine_id, amount, payment_method, payment_reference, admin_id)
                     FROM FINES f
                     INNER JOIN BORROW_RECORDS br ON f.BORROW_ID = br.BORROW_ID
                     WHERE f.FINE_ID = :fid
-                    FOR UPDATE
+                    FOR UPDATE OF f.FINE_STATUS
                     """,
                     {"fid": int(fine_id)},
                 )

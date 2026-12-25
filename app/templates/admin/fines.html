@@ -76,11 +76,11 @@
                                 <input type="text" name="payment_reference" placeholder="Ref #" class="form-control form-control-sm" style="width:90px;">
                                 <button type="submit" class="btn btn-sm btn-teal">Pay</button>
                             </form>
-                            <form method="POST" action="{{ url_for('admin.waive_fine', fine_id=f.fine_id) }}"
+                            {% if staff_can('admin.waive_fine') %}<form method="POST" action="{{ url_for('admin.waive_fine', fine_id=f.fine_id) }}"
                                   data-confirm="Waive fine #{{ f.fine_id }}?">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-sm btn-outline-secondary">Waive</button>
-                            </form>
+                            </form>{% endif %}
                         </div>
                         {% else %}
                             <span class="text-muted small">—</span>

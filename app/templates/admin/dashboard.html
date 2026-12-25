@@ -5,11 +5,11 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
     <div>
         <h2 class="fw-bold mb-1">Library Operations Overview</h2>
-        <p class="text-muted mb-0">Live metrics retrieved directly from Oracle Database 19c.</p>
+        <p class="text-muted mb-0">Your library at a glance. Open the circulation desk to help the next member.</p>
     </div>
     <div class="d-flex gap-2">
         <a href="{{ url_for('admin.circulation') }}" class="btn btn-teal"><i class="bi bi-arrow-left-right me-1"></i>Circulation Desk</a>
-        <a href="{{ url_for('admin.add_book') }}" class="btn btn-navy"><i class="bi bi-plus-lg me-1"></i>Add Book</a>
+        {% if staff_can('admin.add_book') %}<a href="{{ url_for('admin.add_book') }}" class="btn btn-navy"><i class="bi bi-plus-lg me-1"></i>Add Book</a>{% endif %}
     </div>
 </div>
 
@@ -124,10 +124,10 @@
         </div>
     </div>
 
-    <div class="col-lg-6">
+    {% if staff_can('admin.audit_logs') %}<div class="col-lg-6">
         <div class="card card-lms p-4 h-100">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold mb-0">Recent Registrations & Audit Activity</h6>
+                <h6 class="fw-bold mb-0">Recent Audit Activity</h6>
                 <a href="{{ url_for('admin.audit_logs') }}" class="btn btn-sm btn-outline-secondary">Audit Logs</a>
             </div>
             {% if recent_logs %}
@@ -146,7 +146,7 @@
             <p class="text-muted small mb-0">No administrative activity logged yet.</p>
             {% endif %}
         </div>
-    </div>
+    </div>{% endif %}
 </div>
 {% endblock %}
 

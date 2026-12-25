@@ -3,7 +3,7 @@
 {% block content %}
 <div class="mb-4">
     <h2 class="fw-bold mb-1">My Library & Borrowing History</h2>
-    <p class="text-muted mb-0">Track your active loans, due dates, return requests, and past borrowings.</p>
+    <p class="text-muted mb-0">Request a return here, then bring your copy to the library desk. Your loan stays active until staff receive it.</p>
 </div>
 
 <div class="card card-lms p-4 mb-4">
@@ -37,7 +37,7 @@
                     </td>
                     <td class="text-end">
                         {% if b.return_requested == 1 %}
-                            <span class="badge badge-soft-warning">Return Requested</span>
+                            <span class="badge badge-soft-warning">Return requested</span><div class="small text-muted mt-1">Bring this copy to the library desk.</div>
                         {% else %}
                             <form method="POST" action="{{ url_for('user.request_return', borrow_id=b.borrow_id) }}">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

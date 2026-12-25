@@ -1,0 +1,10 @@
+<div class="mb-3" data-picker="{{ url_for('admin.lookup', kind='books') if request.blueprint == 'admin' else url_for('user.lookup_books') }}">
+    <label for="book-search" class="form-label">Find a book</label>
+    <input id="book-search" type="search" class="form-control mb-2" placeholder="Search title, author, or ISBN" autocomplete="off" data-picker-search aria-describedby="book-search-help">
+    <small id="book-search-help" class="text-muted">Search, then choose a result below.</small>
+    {{ form.book_id.label(class="form-label d-block mt-2") }}
+    {{ form.book_id(class="form-select", **{'data-picker-select': ''}) }}
+    <button type="button" class="btn btn-link btn-sm" data-picker-more hidden>Load more results</button>
+    <span class="small d-block text-muted" data-picker-status role="status" aria-live="polite"></span>
+    {% for err in form.book_id.errors %}<span class="text-danger small">{{ err }}</span>{% endfor %}
+</div>

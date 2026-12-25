@@ -1,0 +1,8 @@
+{% if total_pages > 1 %}
+<nav aria-label="Results pages" class="my-4"><ul class="pagination justify-content-center flex-wrap gap-1">
+{% for p in [1, page-2, page-1, page, page+1, page+2, total_pages]|unique|sort if p >= 1 and p <= total_pages %}
+<li class="page-item {{ 'active' if p == page }}"><a class="page-link" {% if p == page %}aria-current="page"{% endif %}
+href="{{ url_for(request.endpoint, page=p, q=query|default(search|default('')), category_id=selected_category|default(''), availability=availability|default(''), pub_year=pub_year|default('')) }}">{{ p }}</a></li>
+{% endfor %}
+</ul></nav>
+{% endif %}

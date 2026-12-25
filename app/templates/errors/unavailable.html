@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Library services unavailable · Central Library{% endblock %}
+{% block body %}
+<main class="auth-hero" id="main-content"><section class="card auth-card p-4 p-md-5 text-center">
+    <i class="bi bi-cloud-slash display-4 text-secondary mb-3" aria-hidden="true"></i>
+    <h1 class="h3 fw-bold">We can’t reach the library right now</h1>
+    <p class="text-muted">Your action hasn’t been confirmed. Please try again in a moment or ask the library desk for help.</p>
+    <a class="btn btn-navy" href="{{ url_for('index') }}">Back to library home</a>
+</section></main>
+{% endblock %}

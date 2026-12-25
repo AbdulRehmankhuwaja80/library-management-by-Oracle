@@ -86,7 +86,9 @@
 
     <div class="col-lg-4">
         <div class="card card-lms p-4 mb-4">
-            <h5 class="fw-bold mb-3"><i class="bi bi-bookmark-plus me-2 text-teal"></i>Borrowing / Reservation</h5>
+            <h5 class="fw-bold mb-3">Make this your next read</h5>
+            <p class="small mb-2"><strong>Borrowing period:</strong> {{ config.DEFAULT_BORROW_DAYS }} days by default</p>
+            <p class="small mb-3"><strong>Find it:</strong> {{ book.shelf_location or 'Ask at the library desk' }}</p>
             {% if active_reservation %}
                 <div class="alert alert-info small">
                     You already have an active <strong>{{ active_reservation.reservation_status }}</strong> reservation for this book
@@ -96,7 +98,7 @@
             {% else %}
                 <p class="small text-muted">
                     {% if book.available_copies > 0 %}
-                        Submit a borrowing reservation request. Once approved by a librarian, visit the circulation desk to pick up your copy.
+                        Submit a borrowing reservation request. Wait for a “Ready to collect” update, then visit the library desk within 3 days.
                     {% else %}
                         All copies are currently unavailable. Reserve this book to join the queue.
                     {% endif %}
@@ -106,12 +108,12 @@
                     <input type="hidden" name="quick_book_id" value="{{ book.book_id }}">
                     <input type="hidden" name="next" value="{{ url_for('user.book_detail', book_id=book.book_id) }}">
                     <div class="mb-3">
-                        <label class="form-label small fw-medium">Notes (Optional)</label>
-                        <textarea name="notes" rows="2" class="form-control form-control-sm" placeholder="Preferred pickup date or note..."></textarea>
+                        <label for="reservation-notes" class="form-label small fw-medium">Notes (Optional)</label>
+                        <textarea id="reservation-notes" maxlength="500" name="notes" rows="2" class="form-control form-control-sm" placeholder="Preferred pickup date or note..."></textarea>
                     </div>
                     <button type="submit" class="btn btn-teal w-100">
                         <i class="bi bi-bookmark-check me-1"></i>
-                        {% if book.available_copies > 0 %}Request / Reserve Book{% else %}Reserve Unavailable Book{% endif %}
+                        {% if book.available_copies > 0 %}Request this book{% else %}Join the waiting list{% endif %}
                     </button>
                 </form>
             {% endif %}

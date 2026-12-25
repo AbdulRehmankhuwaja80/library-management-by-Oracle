@@ -408,7 +408,7 @@ def delete_book(book_id, admin_id):
         """
         SELECT COUNT(*)
         FROM RESERVATIONS
-        WHERE BOOK_ID = :bid AND RESERVATION_STATUS IN ('Pending', 'Approved')
+        WHERE BOOK_ID = :bid AND RESERVATION_STATUS IN ('Pending', 'Approved', 'Ready')
         """,
         {"bid": int(book_id)},
     )
@@ -524,23 +524,24 @@ def add_book_copy(book_id, accession_number, condition_status, admin_id):
 
 
 def update_book_copy(copy_id, copy_status, condition_status, admin_id):
-    active_borrow = fetch_scalar(
-        """
-        SELECT COUNT(*) FROM BORROW_RECORDS
-        WHERE COPY_ID = :cid AND RETURN_DATE IS NULL AND BORROW_STATUS IN ('Active', 'Overdue')
-        """,
-        {"cid": int(copy_id)},
-    )
-    if active_borrow > 0 and copy_status != "Borrowed":
-        raise ValueError("Cannot change status of a copy that is currently borrowed. Process the return first.")
-
-    if condition_status == "Lost":
-        copy_status = "Lost"
-    elif condition_status == "Damaged" and copy_status == "Available":
-        copy_status = "Damaged"
-
     with get_db_connection(commit=True) as conn:
         with conn.cursor() as cur:
+            cur.execute('SELECT COPY_STATUS FROM BOOK_COPIES WHERE COPY_ID = :cid FOR UPDATE', {'cid': int(copy_id)})
+            if not cur.fetchone():
+                raise ValueError('Book copy not found.')
+            cur.execute("SELECT COUNT(*) FROM RESERVATIONS WHERE HELD_COPY_ID = :cid AND RESERVATION_STATUS = 'Ready'", {'cid': int(copy_id)})
+            if cur.fetchone()[0]:
+                raise ValueError('This copy is held for collection. Cancel the reservation before changing it.')
+            cur.execute("SELECT COUNT(*) FROM BORROW_RECORDS WHERE COPY_ID = :cid AND RETURN_DATE IS NULL AND BORROW_STATUS IN ('Active', 'Overdue')", {'cid': int(copy_id)})
+            active_borrow = cur.fetchone()[0]
+            if not active_borrow and copy_status in ('Borrowed', 'Reserved'):
+                raise ValueError('Use the circulation or reservation screen to lend or hold a copy.')
+            if active_borrow and (copy_status != 'Borrowed' or condition_status in ('Damaged', 'Lost')):
+                raise ValueError('Process the return before changing a borrowed copy’s status or condition.')
+            if condition_status == 'Lost':
+                copy_status = 'Lost'
+            elif condition_status == 'Damaged' and copy_status == 'Available':
+                copy_status = 'Damaged'
             cur.execute(
                 """
                 UPDATE BOOK_COPIES

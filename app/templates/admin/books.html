@@ -1,6 +1,8 @@
 {% extends "admin/base_admin.html" %}
-{% block title %}Book Catalogue — Admin{% endblock %}
-{% block page_heading %}Book Catalogue Management{% endblock %}
+{% block title %}Book Catalogue — Admin{% include "shared/pagination.html" %}
+{% endblock %}
+{% block page_heading %}Book Catalogue Management{% include "shared/pagination.html" %}
+{% endblock %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
     <div>
@@ -83,4 +85,5 @@
     <div class="text-center text-muted py-4">No books match your search criteria.</div>
     {% endif %}
 </div>
+{% include "shared/pagination.html" %}
 {% endblock %}

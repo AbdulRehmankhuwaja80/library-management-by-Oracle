@@ -50,9 +50,9 @@ def return_book(borrow_id, admin_id, daily_rate=10, grace_days=0, condition_stat
         raise ValueError(extract_oracle_error(exc)) from exc
 
 
-def get_active_borrows(search=""):
+def get_active_borrows(search="", daily_rate=10, grace_days=0):
     clauses = ["1 = 1"]
-    params = {}
+    params = {'rate': float(daily_rate), 'grace': int(grace_days)}
     if search and search.strip():
         clauses.append(
             "(UPPER(USER_NAME) LIKE :q OR UPPER(USER_EMAIL) LIKE :q "
@@ -65,7 +65,8 @@ def get_active_borrows(search=""):
         f"""
         SELECT BORROW_ID, USER_ID, USER_NAME, USER_EMAIL, COPY_ID, ACCESSION_NUMBER,
                BOOK_ID, BOOK_TITLE, ISBN, ISSUED_BY_NAME, ISSUE_DATE, DUE_DATE,
-               BORROW_STATUS, RETURN_REQUESTED, DAYS_REMAINING, IS_OVERDUE
+               BORROW_STATUS, RETURN_REQUESTED, DAYS_REMAINING, IS_OVERDUE,
+               FN_CALCULATE_FINE(DUE_DATE, TRUNC(SYSDATE), :rate, :grace) AS ESTIMATED_FINE
         FROM VW_ACTIVE_BORROWS
         WHERE {where_sql}
         ORDER BY DUE_DATE ASC, BORROW_ID DESC

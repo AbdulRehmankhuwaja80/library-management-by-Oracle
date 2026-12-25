@@ -1,6 +1,7 @@
 """Oracle Database 19c connection pool and query execution utilities."""
 
 from contextlib import contextmanager
+from threading import Lock
 import oracledb
 from flask import current_app
 
@@ -14,6 +15,7 @@ class DatabaseConnectionError(RuntimeError):
 
 
 _pool = None
+_pool_lock = Lock()
 
 
 def init_pool(app):
@@ -53,7 +55,9 @@ def get_pool():
     """Return the active Oracle connection pool, initializing lazily if needed."""
     global _pool
     if _pool is None:
-        init_pool(current_app)
+        with _pool_lock:
+            if _pool is None:
+                init_pool(current_app)
     return _pool
 
 
@@ -147,4 +151,11 @@ def extract_oracle_error(exc):
         if ":" in first:
             parts = first.split(":", 1)
             return parts[1].strip()
-    return msg
+    current_app.logger.warning("Oracle operation failed: %s", msg)
+    if "ORA-00001" in msg:
+        return "This entry already exists. Please check the details and try again."
+    if "ORA-02292" in msg:
+        return "This record is still in use and cannot be deleted."
+    if "ORA-02290" in msg:
+        return "Please check the values and try again. One or more values are not allowed."
+    return "We couldn't save this change. Please try again or contact the library desk."

@@ -1,5 +1,32 @@
 # Library Management System — Flask + Oracle Database 19c
 
+Open **http://127.0.0.1:5000/** after starting the app. This is the single entry page
+for **Member Login**, **Create Account**, and **Admin Login**. Public entry and login
+forms work before database setup; signing in and library operations require Oracle.
+
+The usability update adds a searchable card catalogue, mobile navigation, live in-app
+updates, reservation progress, physical-copy collection holds, searchable circulation
+forms, staff permissions, and correct balances after partial payments and waivers.
+See [IMPLEMENTATION_REPORT.md](IMPLEMENTATION_REPORT.md) for the full change and test report.
+
+**Existing Oracle installation:** run `database/08_usability_upgrade.sql` using SQL
+Developer's **Run Script (F5)** or SQL*Plus before using the updated member/staff pages.
+The migration preserves existing records. Oracle DDL commits implicitly, so use your
+normal schema backup procedure first. Fresh installations can run the updated `01..07`
+scripts in their existing order and do not need `08`.
+
+Run without Oracle to check the public entry page:
+
+```powershell
+.\.venv\Scripts\python.exe run.py
+```
+
+Run tests (Oracle tests report a skip when credentials are not configured):
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
 A full-stack, database-driven web application built with **Python Flask** and **Oracle Database 19c** (`python-oracledb` Thin mode), migrating and transforming the original desktop Tkinter + Microsoft SQL Server prototype into a modular, multi-role, academic-grade Library Management System.
 
 ---
@@ -38,7 +65,7 @@ This application modernizes an existing single-user Tkinter desktop Library Mana
 - **PL/SQL Circulation Engine**: Issuing and returning books execute `PROC_ISSUE_BOOK` and `PROC_RETURN_BOOK` with row-level locking (`FOR UPDATE`).
 - **Automated Fine Policy**: `FN_CALCULATE_FINE` calculates overdue charges consistently from `FINE_PER_DAY` and `FINE_GRACE_DAYS`.
 - **Live Analytics & Reporting**: Real-time Oracle queries power Chart.js visualizations and 10 downloadable CSV reports.
-- **Immutable Audit Trail**: Triggers and services log catalogue, circulation, reservation, user, and fine events into `AUDIT_LOGS`.
+- **Read-only Audit Interface**: Triggers and services log catalogue, circulation, reservation, user, and fine events into `AUDIT_LOGS`. The web interface does not edit audit records; database administrators still control the underlying table.
 
 ---
 
@@ -113,7 +140,7 @@ Library-Management-System/
 10. `FINES` — Overdue assessments (`FINE_ID` PK, `BORROW_ID` FK UNIQUE)
 11. `PAYMENTS` — Payment transactions (`PAYMENT_ID` PK, `FINE_ID` FK, `RECORDED_BY` FK)
 12. `FEEDBACK` — Ratings & reviews (`FEEDBACK_ID` PK, `USER_ID` FK, `BOOK_ID` FK)
-13. `AUDIT_LOGS` — Immutable activity log (`LOG_ID` PK, optional `ADMIN_ID`/`USER_ID` FKs)
+13. `AUDIT_LOGS` — Activity log (`LOG_ID` PK, optional `ADMIN_ID`/`USER_ID` FKs)
 
 ---
 
