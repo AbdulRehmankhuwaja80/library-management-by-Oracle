@@ -27,8 +27,8 @@ def get_user_estimates(user_id):
         FN_CALCULATE_FINE(br.DUE_DATE, TRUNC(SYSDATE), :rate, :grace) AS ESTIMATED_AMOUNT
         FROM BORROW_RECORDS br JOIN BOOK_COPIES bc ON bc.COPY_ID = br.COPY_ID
         JOIN BOOKS b ON b.BOOK_ID = bc.BOOK_ID
-        WHERE br.USER_ID = :uid AND br.RETURN_DATE IS NULL AND br.DUE_DATE < TRUNC(SYSDATE)
-        ORDER BY br.DUE_DATE""", dict(uid=int(user_id), rate=current_app.config['FINE_PER_DAY'], grace=current_app.config['FINE_GRACE_DAYS']))
+        WHERE br.USER_ID = :member_id AND br.RETURN_DATE IS NULL AND br.DUE_DATE < TRUNC(SYSDATE)
+        ORDER BY br.DUE_DATE""", dict(member_id=int(user_id), rate=current_app.config['FINE_PER_DAY'], grace=current_app.config['FINE_GRACE_DAYS']))
 
 
 def get_user_payments(user_id):
@@ -37,7 +37,7 @@ def get_user_payments(user_id):
         FROM PAYMENTS p JOIN FINES f ON f.FINE_ID = p.FINE_ID
         JOIN BORROW_RECORDS br ON br.BORROW_ID = f.BORROW_ID
         JOIN BOOK_COPIES bc ON bc.COPY_ID = br.COPY_ID JOIN BOOKS b ON b.BOOK_ID = bc.BOOK_ID
-        WHERE br.USER_ID = :uid ORDER BY p.PAYMENT_DATE DESC""", {'uid': int(user_id)})
+        WHERE br.USER_ID = :member_id ORDER BY p.PAYMENT_DATE DESC""", {'member_id': int(user_id)})
 
 
 def get_user_fines(user_id):

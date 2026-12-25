@@ -133,8 +133,8 @@ def test_lookup_pages_and_binds_search_without_interpolation(monkeypatch):
     assert "x' OR" not in captured['sql']
     assert captured['params']['q'] == "%X' OR 1=1 --%"
     lookup_service.lookup('copies', selected=8, user_id=7)
-    assert captured['params']['selected'] == 8 and captured['params']['uid'] == 7
-    assert "r.USER_ID = :uid" in captured['sql']
+    assert captured['params']['selected'] == 8 and captured['params']['member_id'] == 7
+    assert "r.USER_ID = :member_id" in captured['sql']
 
 
 @pytest.mark.parametrize('status', ['Pending', 'Approved', 'Ready', 'Fulfilled', 'Expired', 'Cancelled', 'Rejected'])

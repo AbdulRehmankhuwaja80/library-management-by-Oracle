@@ -63,13 +63,13 @@ def test_held_copy_cancellation_expiry_ownership_and_issue(app, test_admin, uniq
                     if bid:
                         cur.execute('DELETE FROM RESERVATIONS WHERE BOOK_ID = :bid', {'bid': bid})
                     if uid:
-                        cur.execute('DELETE FROM PAYMENTS WHERE FINE_ID IN (SELECT f.FINE_ID FROM FINES f JOIN BORROW_RECORDS br ON br.BORROW_ID = f.BORROW_ID WHERE br.USER_ID = :uid)', {'uid': uid})
-                        cur.execute('DELETE FROM FINES WHERE BORROW_ID IN (SELECT BORROW_ID FROM BORROW_RECORDS WHERE USER_ID = :uid)', {'uid': uid})
-                        cur.execute('DELETE FROM BORROW_RECORDS WHERE USER_ID = :uid', {'uid': uid})
+                        cur.execute('DELETE FROM PAYMENTS WHERE FINE_ID IN (SELECT f.FINE_ID FROM FINES f JOIN BORROW_RECORDS br ON br.BORROW_ID = f.BORROW_ID WHERE br.USER_ID = :member_id)', {'member_id': uid})
+                        cur.execute('DELETE FROM FINES WHERE BORROW_ID IN (SELECT BORROW_ID FROM BORROW_RECORDS WHERE USER_ID = :member_id)', {'member_id': uid})
+                        cur.execute('DELETE FROM BORROW_RECORDS WHERE USER_ID = :member_id', {'member_id': uid})
                     if bid:
                         cur.execute('DELETE FROM BOOK_COPIES WHERE BOOK_ID = :bid', {'bid': bid})
                         cur.execute('DELETE FROM BOOKS WHERE BOOK_ID = :bid', {'bid': bid})
                     for member_id in (uid, other_uid):
                         if member_id:
-                            cur.execute('DELETE FROM AUDIT_LOGS WHERE USER_ID = :uid', {'uid': member_id})
-                            cur.execute('DELETE FROM USERS WHERE USER_ID = :uid', {'uid': member_id})
+                            cur.execute('DELETE FROM AUDIT_LOGS WHERE USER_ID = :member_id', {'member_id': member_id})
+                            cur.execute('DELETE FROM USERS WHERE USER_ID = :member_id', {'member_id': member_id})

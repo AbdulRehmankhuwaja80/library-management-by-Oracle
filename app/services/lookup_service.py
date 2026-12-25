@@ -18,10 +18,10 @@ def lookup(kind, query='', page=1, selected=None, user_id=None):
         table = 'BOOK_COPIES bc JOIN BOOKS b ON b.BOOK_ID = bc.BOOK_ID'
         fields = "bc.COPY_ID AS ID, bc.ACCESSION_NUMBER || ' — ' || b.TITLE || ' (' || bc.COPY_STATUS || ')' AS LABEL"
         match = """(bc.COPY_STATUS = 'Available' OR (bc.COPY_STATUS = 'Reserved' AND EXISTS
-            (SELECT 1 FROM RESERVATIONS r WHERE r.HELD_COPY_ID = bc.COPY_ID AND r.USER_ID = :uid
+            (SELECT 1 FROM RESERVATIONS r WHERE r.HELD_COPY_ID = bc.COPY_ID AND r.USER_ID = :member_id
              AND r.RESERVATION_STATUS = 'Ready' AND r.HOLD_EXPIRES_AT > LOCALTIMESTAMP)))
             AND (UPPER(b.TITLE) LIKE :q OR UPPER(b.ISBN) LIKE :q OR UPPER(bc.ACCESSION_NUMBER) LIKE :q)"""
-        params['uid'] = user_id
+        params['member_id'] = user_id
         key, order = 'bc.COPY_ID', 'b.TITLE, bc.COPY_ID'
     else:
         raise ValueError('Unknown selection type.')

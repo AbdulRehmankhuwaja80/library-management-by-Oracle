@@ -40,6 +40,7 @@
 - Fine summaries subtract partial payments; total paid includes partial receipts; a waiver applies only to the remaining unpaid portion. Waived fines display a zero collectible balance.
 - Dashboard totals and fine report CSV output use the corrected balances.
 - Database errors no longer expose raw internal details to members. CSRF protection remains enabled; quick-reserve redirects are restricted to local paths.
+- SQL parameter names avoid Oracle's reserved `UID` name; member queries use `member_id` binds.
 - Existing fulfilled reservations cannot always be linked retrospectively to a loan, because the old schema did not store that relationship. Complete request-to-return tracking applies to newly linked loans; older borrowing history is retained.
 
 ## Setup and validation
@@ -52,13 +53,16 @@
 
 Validation completed locally:
 
-- 65 application/business-rule tests passed.
-- 7 Oracle integration tests were skipped because no `.env` or Oracle credentials were provided. These include existing PL/SQL workflows plus collection-hold ownership, cancellation/expiry, automatic loan linkage, partial payments, and partial waiver regression coverage.
+- All 72 tests passed against the configured local Oracle 19c instance, including the 7 Oracle integration tests. These cover PL/SQL workflows, collection-hold ownership, cancellation/expiry, automatic loan linkage, partial payments, and partial waiver calculations.
+- The schema validator confirmed all 13 tables, 4 views, 3 enabled triggers, 2 valid procedures, and the fine function. The catalogue contains 24 seeded titles and 38 copies.
+- The local installation uses a dedicated `LIBRARY_APP` schema in `ORCLPDB`, reached through the listener on port 1521. Database credentials and demo account passwords are kept only in the Git-ignored `.env` file.
 - Python source and Jinja templates compile; JavaScript syntax was checked.
 - Desktop landing/catalogue and mobile requests/loans/circulation were inspected in a browser using explicitly labelled sample data. The sample preview was removed afterward.
 
-The Oracle service is installed/running on this machine, but the schema upgrade and
-live database workflows have **not** been executed or verified. No existing Oracle
-data was changed. The local URL is for this computer; no public hosting or domain
-has been configured. In-app updates are live status reminders, not email/SMS or a
-persistent read/unread notification inbox.
+Oracle is configured on this machine. The application PDB was opened and its open
+state saved; project tables and demo accounts were installed in a new dedicated
+schema. Existing unrelated schemas were not modified. Student and faculty demo
+accounts both use the existing member role; the admin demo uses SuperAdmin.
+The local URL is for this computer; no public hosting or domain has been configured.
+In-app updates are live status reminders, not email/SMS or a persistent read/unread
+notification inbox. Local credentials and database contents are not pushed to GitHub.

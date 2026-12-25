@@ -9,8 +9,8 @@ ACTIVE = "('Pending', 'Approved', 'Ready')"
 
 def _log(cur, rid, action, details, admin_id=None, user_id=None):
     cur.execute("""INSERT INTO AUDIT_LOGS (ADMIN_ID, USER_ID, ACTION, ENTITY_TYPE, ENTITY_ID, DETAILS)
-        VALUES (:aid, :uid, :action, 'RESERVATION', :rid, :details)""",
-        dict(aid=admin_id, uid=user_id, action=action, rid=rid, details=details))
+        VALUES (:aid, :member_id, :action, 'RESERVATION', :rid, :details)""",
+        dict(aid=admin_id, member_id=user_id, action=action, rid=rid, details=details))
 
 
 def _release_copy(cur, copy_id):
@@ -39,7 +39,7 @@ def create_reservation(user_id, book_id, notes=None):
     try:
         with get_db_connection(commit=True) as conn:
             with conn.cursor() as cur:
-                cur.execute('SELECT ACCOUNT_STATUS FROM USERS WHERE USER_ID = :uid FOR UPDATE', {'uid': int(user_id)})
+                cur.execute('SELECT ACCOUNT_STATUS FROM USERS WHERE USER_ID = :member_id FOR UPDATE', {'member_id': int(user_id)})
                 user = cur.fetchone()
                 if not user or user[0] != 'Active':
                     raise ValueError('Only active members can reserve books.')
@@ -47,10 +47,10 @@ def create_reservation(user_id, book_id, notes=None):
                 book = cur.fetchone()
                 if not book:
                     raise ValueError('This book is no longer in the catalogue.')
-                cur.execute(f'SELECT COUNT(*) FROM RESERVATIONS WHERE USER_ID = :uid AND BOOK_ID = :bid AND RESERVATION_STATUS IN {ACTIVE}', {'uid': int(user_id), 'bid': int(book_id)})
+                cur.execute(f'SELECT COUNT(*) FROM RESERVATIONS WHERE USER_ID = :member_id AND BOOK_ID = :bid AND RESERVATION_STATUS IN {ACTIVE}', {'member_id': int(user_id), 'bid': int(book_id)})
                 if cur.fetchone()[0]:
                     raise ValueError('You already have an active reservation for this book. Open My Reservations to track it.')
-                cur.execute(f'SELECT COUNT(*) FROM RESERVATIONS WHERE USER_ID = :uid AND RESERVATION_STATUS IN {ACTIVE}', {'uid': int(user_id)})
+                cur.execute(f'SELECT COUNT(*) FROM RESERVATIONS WHERE USER_ID = :member_id AND RESERVATION_STATUS IN {ACTIVE}', {'member_id': int(user_id)})
                 if cur.fetchone()[0] >= MAX_ACTIVE_RESERVATIONS_PER_USER:
                     raise ValueError('You can have up to 5 active reservations. Cancel one before requesting another.')
                 cur.execute('SELECT COUNT(*) FROM BOOK_COPIES WHERE BOOK_ID = :bid', {'bid': int(book_id)})
@@ -60,8 +60,8 @@ def create_reservation(user_id, book_id, notes=None):
                     raise ValueError('This reservation queue is full. Please try another title or check back later.')
                 rid = cur.var(oracledb.NUMBER)
                 cur.execute("""INSERT INTO RESERVATIONS (USER_ID, BOOK_ID, NOTES)
-                    VALUES (:uid, :bid, :notes) RETURNING RESERVATION_ID INTO :rid""",
-                    dict(uid=int(user_id), bid=int(book_id), notes=(notes or '').strip() or None, rid=rid))
+                    VALUES (:member_id, :bid, :notes) RETURNING RESERVATION_ID INTO :rid""",
+                    dict(member_id=int(user_id), bid=int(book_id), notes=(notes or '').strip() or None, rid=rid))
                 result = int(rid.getvalue()[0])
                 _log(cur, result, 'RESERVATION_CREATED', f'Requested {book[0]}', user_id=int(user_id))
                 return result
@@ -126,8 +126,8 @@ def admin_cancel_reservation(reservation_id, admin_id):
 def _list(user_id=None, status='', search=''):
     clauses, params = ['1 = 1'], {}
     if user_id is not None:
-        clauses.append('r.USER_ID = :uid')
-        params['uid'] = int(user_id)
+        clauses.append('r.USER_ID = :member_id')
+        params['member_id'] = int(user_id)
     if status:
         clauses.append('r.RESERVATION_STATUS = :status')
         params['status'] = status

@@ -204,20 +204,25 @@ pip install -r requirements.txt
 ## 13. Oracle Database 19c Configuration & SQL Execution Order
 
 1. Ensure your Oracle 19c service and TNS listener are running.
+   The application schema needs `CREATE SESSION`, `CREATE TABLE`, `CREATE SEQUENCE`,
+   `CREATE VIEW`, `CREATE TRIGGER`, and `CREATE PROCEDURE`, plus a quota on its data
+   tablespace. `CREATE SEQUENCE` is required for the identity columns. Open the
+   application pluggable database before connecting and use its registered listener
+   port/service (the verified local setup uses `localhost:1521/orclpdb`).
 2. Create a `.env` file from `.env.example` and configure your actual Oracle 19c credentials and DSN:
    ```ini
    FLASK_SECRET_KEY=replace-with-a-long-random-secret
    FLASK_DEBUG=False
    ORACLE_USER=library_app
    ORACLE_PASSWORD=your_oracle_password
-   ORACLE_DSN=localhost:1522/orclpdb
+   ORACLE_DSN=localhost:1521/orclpdb
    ORACLE_POOL_MIN=2
    ORACLE_POOL_MAX=10
    FINE_PER_DAY=10
    FINE_GRACE_DAYS=0
    DEFAULT_BORROW_DAYS=14
    ```
-   *(Replace `localhost:1522/orclpdb` with your machine's host, port, and service name such as `localhost:1521/ORCLPDB1`.)*
+   *(Replace `localhost:1521/orclpdb` with your machine's actual listener port and service name.)*
 
 3. In **Oracle SQL Developer** (connected as your Oracle 19c application schema) or **SQL\*Plus**, run the scripts in this exact order:
    1. `database/01_schema.sql`
